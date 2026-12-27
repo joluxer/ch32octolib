@@ -74,6 +74,9 @@ void handle_reset( void ) __attribute__((section(".text.handle_reset")));
 	}
 #endif
 
+// The SysTick address in handle_reset is a literal, see there.
+_Static_assert( SysTick_BASE == 0xE000F000, "SysTick_BASE does not match the literal in handle_reset" );
+
 void handle_reset( void )
 {
 	// handle_reset is naked (ch32fun.h). GCC supports only basic asm in naked functions,
@@ -137,7 +140,8 @@ void handle_reset( void )
 #endif
 
 	// SysTick->CTLR = 5 with FUNCONF_SYSTICK_USE_HCLK, otherwise 1.
-	// 0xE000F000 is SysTick_BASE, which is defined with a C cast and not usable here.
+	// 0xE000F000 is SysTick_BASE. In C, SysTick_BASE carries a cast and cannot be used in
+	// the asm string; the _Static_assert above handle_reset checks the literal against it.
 "	li a5, 0xE000F000\n"
 #if defined( FUNCONF_SYSTICK_USE_HCLK ) && FUNCONF_SYSTICK_USE_HCLK
 "	li a4, 5\n"
