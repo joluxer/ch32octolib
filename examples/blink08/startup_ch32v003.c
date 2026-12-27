@@ -11,8 +11,8 @@
  * the following code. From there on PC equals the link address, so PC-relative
  * addressing (la/auipc) and linker relaxation are valid.
  *
- * handle_reset is declared naked in ch32fun.h, so the trampoline is the first code
- * executed in handle_reset.
+ * handle_reset is declared naked in ch32fun.h and consists of a single basic asm
+ * statement, so the trampoline is the first code executed in handle_reset.
  */
 
 #include "ch32fun.h"
@@ -76,14 +76,16 @@ void handle_reset( void ) __attribute__((section(".text.handle_reset")));
 
 void handle_reset( void )
 {
+	// handle_reset is naked (ch32fun.h). GCC supports only basic asm in naked functions,
+	// so the complete function body is one basic asm statement: no C code, no operands.
 	asm volatile( "\n\
 .option push\n\
 .option norelax\n"
 	// Trampoline: executed in the flash alias at 0x0. lui/jalr form the absolute link
 	// address of label 1; norelax keeps the linker from turning them into a PC-relative
 	// jal. The linker script asserts that these 8 bytes lie within the alias window.
-"	lui t0, %%hi(1f)\n\
-	jalr zero, %%lo(1f)(t0)\n\
+"	lui t0, %hi(1f)\n\
+	jalr zero, %lo(1f)(t0)\n\
 1:\n\
 	la gp, __global_pointer$\n\
 .option pop\n\
@@ -107,11 +109,9 @@ void handle_reset( void )
 	ori a3, a3, 3\n\
 	csrw mtvec, a3\n"
 #endif
-	: : : "t0", "a0", "a3", "memory");
 
 	// Careful: Use registers to prevent overwriting of self-data.
 	// This clears out BSS.
-asm volatile(
 "	la a0, _sbss\n\
 	la a1, _ebss\n\
 	li a2, 0\n\
@@ -133,22 +133,21 @@ asm volatile(
 2:\n"
 #ifdef CPLUSPLUS
 	// Call __libc_init_array function
-"	call %0 \n\t"
-: : "i" (__libc_init_array) 
-: "a0", "a1", "a2", "a3", "a4", "a5", "t0", "t1", "t2", "memory"
-#else
-: : : "a0", "a1", "a2", "a3", "memory"
+"	call __libc_init_array\n"
 #endif
-);
 
+	// SysTick->CTLR = 5 with FUNCONF_SYSTICK_USE_HCLK, otherwise 1.
+	// 0xE000F000 is SysTick_BASE, which is defined with a C cast and not usable here.
+"	li a5, 0xE000F000\n"
 #if defined( FUNCONF_SYSTICK_USE_HCLK ) && FUNCONF_SYSTICK_USE_HCLK
-	SysTick->CTLR = 5;
+"	li a4, 5\n"
 #else
-	SysTick->CTLR = 1;
+"	li a4, 1\n"
 #endif
+"	sw a4, 0(a5)\n"
 
 	// set mepc to be main as the root app.
-asm volatile(
-"	csrw mepc, %[main]\n"
-"	mret\n" : : [main]"r"(main) );
+"	la a5, main\n\
+	csrw mepc, a5\n\
+	mret\n" );
 }
