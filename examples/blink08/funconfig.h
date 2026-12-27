@@ -4,5 +4,8 @@
 // Place configuration items here, you can see a full list in ch32fun/ch32fun.h
 // To reconfigure to a different processor, update TARGET_MCU in the  Makefile
 
+// InterruptVector and handle_reset are provided by startup_ch32v003.c
+#define FUNCONF_OVERRIDE_STARTUP 1
+
 #endif
 
