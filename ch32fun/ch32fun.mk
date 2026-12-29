@@ -60,8 +60,8 @@ ifeq ($(DEBUG),1)
 	EXTRA_CFLAGS+=-DFUNCONF_DEBUG=1
 endif
 
-CFLAGS?=-g -Os -ffunction-sections -fdata-sections -fmessage-length=0 -msmall-data-limit=8 -fno-tree-loop-distribute-patterns
-LDFLAGS+=-Wl,--print-memory-usage -Wl,-Map=$(TARGET).map -Wl,-g
+CFLAGS?=-pipe -g -Os -ffunction-sections -fdata-sections -fmessage-length=0 -msmall-data-limit=8 -fno-tree-loop-distribute-patterns
+LDFLAGS+=-Wl,--print-memory-usage -Wl,-Map=$(TARGET).map -Wl,--cref 
 
 # Get GCC major version in a shell-agnostic way
 GCCVERSION := $(shell $(PREFIX)-gcc -dumpversion)

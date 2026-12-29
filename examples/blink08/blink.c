@@ -21,14 +21,20 @@ int main()
 	while(1)
 	{
 		funDigitalWrite( PIN_1,     FUN_HIGH ); // Turn on PIN_1
+		Delay_Ms(62);
 		funDigitalWrite( PIN_K,     FUN_HIGH ); // Turn on PIN_K
+		Delay_Ms(63);
 		funDigitalWrite( PIN_BOB,   FUN_HIGH ); // Turn on PIN_BOB
+		Delay_Ms(62);
 		funDigitalWrite( PIN_KEVIN, FUN_HIGH ); // Turn on PIN_KEVIN
-		Delay_Ms( 250 );
+		Delay_Ms(63);
 		funDigitalWrite( PIN_1,     FUN_LOW );  // Turn off PIN_1
+		Delay_Ms(62);
 		funDigitalWrite( PIN_K,     FUN_LOW );  // Turn off PIN_K
+		Delay_Ms(63);
 		funDigitalWrite( PIN_BOB,   FUN_LOW );  // Turn off PIN_BOB
+		Delay_Ms(62);
 		funDigitalWrite( PIN_KEVIN, FUN_LOW );  // Turn off PIN_KEVIN
-		Delay_Ms( 250 );
+		Delay_Ms(63);
 	}
 }
