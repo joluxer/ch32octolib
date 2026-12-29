@@ -1886,19 +1886,25 @@ WEAK int putchar(int c)
 
 void DelaySysTick( uint32_t n )
 {
+  // the calculation here relies on the usual integer wrap-around of unsigned addition/subraction arithmetic
+  // and has a wraparound period of 2^32 ticks without any sign cast magic
 #if defined(CH32V003) || defined(CH32V00x)
-	uint32_t targend = SysTick->CNT + n;
-	while( ((int32_t)( SysTick->CNT - targend )) < 0 );
+	uint32_t startTick = SysTick->CNT;
+	while((SysTick->CNT - startTick) < n )
+	    ;
 #elif defined(CH32V20x) || defined(CH32V30x) || defined(CH32X03x) || defined(CH32L103) || defined(CH582_CH583) || defined(CH591_CH592)
-	uint64_t targend = SysTick->CNT + n;
-	while( ((int64_t)( SysTick->CNT - targend )) < 0 );
+	uint64_t startTick = SysTick->CNT;
+  while((SysTick->CNT - startTick) < n )
+      ;
 #elif defined(CH32V10x) || defined(CH570_CH572) || defined(CH584_CH585) || defined(CH32H41x)
-	uint32_t targend = SysTick->CNTL + n;
-	while( ((int32_t)( SysTick->CNTL - targend )) < 0 );
+  uint32_t startTick = SysTick->CNTL;
+  while((SysTick->CNTL - startTick) < n )
+      ;
 #elif defined(CH571_CH573)
 	// ch573 insisted on being special, it's counting down
-	uint64_t targend = SysTick->CNT - n;
-	while( ((int64_t)( SysTick->CNT - targend )) > 0 );
+  uint64_t startTick = SysTick->CNT;
+  while((startTick - SysTick->CNT) < n )
+      ;
 #else
 	#error DelaySysTick not defined.
 #endif
