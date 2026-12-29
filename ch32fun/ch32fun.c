@@ -1898,7 +1898,7 @@ void DelaySysTick( uint32_t n )
       ;
 #elif defined(CH32V10x) || defined(CH570_CH572) || defined(CH584_CH585) || defined(CH32H41x)
   uint32_t startTick = SysTick->CNTL;
-  while((SysTick->CNT - startTick) < n )
+  while((SysTick->CNTL - startTick) < n )
       ;
 #elif defined(CH571_CH573)
 	// ch573 insisted on being special, it's counting down
