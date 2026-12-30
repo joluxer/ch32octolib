@@ -1073,8 +1073,6 @@ void HSADC_IRQHandler( void )		__attribute__((section(VECTOR_HANDLER_SECTION))) 
 void UHSIF_IRQHandler( void )		__attribute__((section(VECTOR_HANDLER_SECTION))) __attribute((weak,alias("DefaultIRQHandler"))) __attribute__((used));
 void USART_WKUP_IRQHandler( void )		__attribute__((section(VECTOR_HANDLER_SECTION))) __attribute((weak,alias("DefaultIRQHandler"))) __attribute__((used));
 
-void handle_reset( void ) __attribute__((section(".text.handle_reset")));
-
 #if !FUNCONF_OVERRIDE_STARTUP
 #if FUNCONF_ISR_IN_RAM
 	void Init()         __attribute__((naked)) __attribute((section(".init"))) __attribute((weak,alias("InitDefault"))) __attribute((naked));
