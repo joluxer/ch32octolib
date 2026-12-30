@@ -10,7 +10,9 @@ If on Linux, make sure to install the provided udev rules rule to `/etc/udev/rul
 
 On Windows, if you will most certainly need install the WinUSB driver over the WCH interface 1 by using a Zadig utility. Once you've switched to WinUSB driver you will be unable to use official WCH tools and will have to reinstall proprietary driver (and then again switch to WinUSB if you decide to use minichlink again).
 
-The exe here is pretty compact and contains everything except for the libusb driver.  In Linux you need `libusb-1.0-dev`.
+In Linux you need `libusb-1.0-dev`.
+
+There is no prebuilt `minichlink.exe` in this repository. Build it with `make minichlink.exe`, this needs the MinGW-w64 cross compiler (Debian/Ubuntu: `gcc-mingw-w64-x86-64`). The program needs `libusb-1.0.dll` from this directory at run time. The GitHub workflow `Build minichlink` also builds the programs for Linux, Windows and macOS.
 
 ## Usage
 

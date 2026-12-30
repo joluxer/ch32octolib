@@ -8,6 +8,7 @@
 *.map
 minichlink/minichlink
 minichlink/minichlink.so
+minichlink/minichlink.exe
 compile_commands.json
 .cache
 ch32fun/generated_*.ld
