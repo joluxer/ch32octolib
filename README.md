@@ -60,6 +60,21 @@ After that, gdb only accesses the declared regions. Add the peripherals if you n
 
 C++ constructors run with interrupts disabled, on all chips and with every setting of `FUNCONF_ENABLE_HPE`.
 
+### The linker reserves RAM for the stack
+
+The linker script reserves `_stack_size` bytes at the end of the RAM. If data and stack do not fit together, the linker reports that the region `RAM` overflowed.
+
+The default is 1/8 of the RAM, at least 128 and at most 2048 bytes: 256 bytes on the CH32V003, 2048 bytes on chips with 16K of RAM or more. Think about how much your project needs, and set it in the Makefile of your project:
+
+```
+LDFLAGS+=-Wl,--defsym=_stack_size=512
+```
+
+* The linker only reserves the space. It does not check how much stack the program uses. The stack can still grow into free RAM below `_stack_bottom`.
+* The memory usage that the linker prints shows `RAM` without the stack, and `STACK` always at 100%.
+* CH32H41x: `_stack_size` is the stack of the V3F core. The stack of the V5F core in the DTCM is not reserved.
+* Your own linker scripts, and the bootloader and run-from-RAM linker scripts in this repository, do not reserve a stack.
+
 ### `FUNCONF_CUSTOM_MTVEC` is removed
 
 To set `mtvec` in your application, use `FUNCONF_TINYVECTOR`. The startup code does not write `mtvec` then. See `examples/vector_free_table_irq`.

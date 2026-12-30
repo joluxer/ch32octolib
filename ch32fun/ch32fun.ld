@@ -4,19 +4,26 @@ ENTRY( InterruptVector )
  * CH32: The flash is linked at its own address, 0x08000000. After reset, the code starts in the
  * alias of the flash at 0x0 and leaves it with reset_trampoline (ch32fun.c).
  * CH5xx: The address of the flash is 0x0, there is no alias.
+ *
+ * The RAM of the chip (RAM_ORIGIN, RAM_LENGTH) is divided into regions, from bottom to top:
+ * - RAM: data and BSS
+ * - STACK: _stack_size bytes, the stack starts at the end of the RAM and grows down
  */
 MEMORY
 {
 #if TARGET_MCU_LD == 0 /* v00x */
 	FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 16K
-	RAM (xrw)  : ORIGIN = 0x20000000, LENGTH = 2K
+	#define RAM_ORIGIN 0x20000000
+	#define RAM_LENGTH 2K
 #elif TARGET_MCU_LD == 1 /* v10x */
 	#if MCU_PACKAGE == 1
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 64K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 20K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 20K
 	#elif MCU_PACKAGE == 2
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 32K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 10K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 10K
 	#else
 		#error "Unknown MCU package"
 	#endif
@@ -24,19 +31,23 @@ MEMORY
 	#if MCU_PACKAGE == 1
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 64K
 		EXT (rx) : ORIGIN = 0x08010000, LENGTH = 160K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 20K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 20K
 	#elif MCU_PACKAGE == 2
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 32K
 		EXT (rx) : ORIGIN = 0x08008000, LENGTH = 192K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 10K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 10K
 	#elif MCU_PACKAGE == 3
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 128K
 		EXT (rx) : ORIGIN = 0x08020000, LENGTH = 352K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 64K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 64K
 	#elif MCU_PACKAGE == 4
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 128K
 		EXT (rx) : ORIGIN = 0x08020000, LENGTH = 96K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 64K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 64K
 	#else
 		#error "Unknown MCU package"
 	#endif
@@ -44,53 +55,65 @@ MEMORY
 	#if MCU_PACKAGE == 1
 		#if TARGET_MCU_MEMORY_SPLIT == 1
 			FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 224K
-			RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 96K
+			#define RAM_ORIGIN 0x20000000
+			#define RAM_LENGTH 96K
 		#elif TARGET_MCU_MEMORY_SPLIT == 2
 			FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 256K
-			RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 64K
+			#define RAM_ORIGIN 0x20000000
+			#define RAM_LENGTH 64K
 		#elif TARGET_MCU_MEMORY_SPLIT == 3
 			FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 288K
-			RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 32K
+			#define RAM_ORIGIN 0x20000000
+			#define RAM_LENGTH 32K
 		#else
 			FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 192K
-			RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
+			#define RAM_ORIGIN 0x20000000
+			#define RAM_LENGTH 128K
 		#endif
 	#elif MCU_PACKAGE == 2
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 128K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 32K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 32K
 	#else
 		#error "Unknown MCU package"
 	#endif
 #elif TARGET_MCU_LD == 4 /* x03x */
 	#if MCU_PACKAGE == 1
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 62K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 20K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 20K
 	#else
 		#error "Unknown MCU package"
 	#endif
 #elif TARGET_MCU_LD == 5
 	/* CH32V002 */
 	FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 16K
-	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 4K
+	#define RAM_ORIGIN 0x20000000
+	#define RAM_LENGTH 4K
 #elif TARGET_MCU_LD == 6
 	/* CH32V005, CH32V004 */
 	FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 32K
-	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 6K
+	#define RAM_ORIGIN 0x20000000
+	#define RAM_LENGTH 6K
 #elif TARGET_MCU_LD == 7
 	/* CH32V006, CH32V007 */
 	FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 62K
-	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 8K
+	#define RAM_ORIGIN 0x20000000
+	#define RAM_LENGTH 8K
 #elif TARGET_MCU_LD == 8
 	/* CH582/3/4/5 */
 	#if MCU_PACKAGE == 2 || MCU_PACKAGE == 3
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 448K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 32K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 32K
 	#elif MCU_PACKAGE == 4
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 448K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 96K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 96K
 	#elif MCU_PACKAGE == 5
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 448K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 128K
 	#else
 		#error "Unknown MCU package"
 	#endif
@@ -98,10 +121,12 @@ MEMORY
 	/* CH591/2 */
 	#if MCU_PACKAGE == 1
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 192K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 26K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 26K
 	#elif MCU_PACKAGE == 2
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 448K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 26K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 26K
 	#else
 		#error "Unknown MCU package"
 	#endif
@@ -109,13 +134,16 @@ MEMORY
 	/* CH57x */
 	#if MCU_PACKAGE == 0 || MCU_PACKAGE == 2
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 240K
-		RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 12K
+		#define RAM_ORIGIN 0x20000000
+		#define RAM_LENGTH 12K
 	#elif MCU_PACKAGE == 1
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 192K
-		RAM (xrw) : ORIGIN = 0x20003800, LENGTH = 18K
+		#define RAM_ORIGIN 0x20003800
+		#define RAM_LENGTH 18K
 	#elif MCU_PACKAGE == 3
 		FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 448K
-		RAM (xrw) : ORIGIN = 0x20003800, LENGTH = 18K
+		#define RAM_ORIGIN 0x20003800
+		#define RAM_LENGTH 18K
 	#else
 		#error "Unknown MCU package"
 	#endif
@@ -129,7 +157,8 @@ MEMORY
 		/* DTCM V5F only, used for V5F stack  */
 		DTCM (xrw) : ORIGIN = 0x200C0000, LENGTH = 256K
 		/* Shared RAM, end used for V3F Stack*/
-		RAM (xrw) : ORIGIN = 0x20100000, LENGTH = 512K
+		#define RAM_ORIGIN 0x20100000
+		#define RAM_LENGTH 512K
 	#elif MCU_PACKAGE == 2
 		/* Flash */
 		FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 480K
@@ -138,14 +167,24 @@ MEMORY
 		/* DTCM V5F only, used for V5F stack */
 		DTCM (xrw) : ORIGIN = 0x200C0000, LENGTH = 256K
 		/* Shared RAM, end used for V3F Stack*/
-		RAM (xrw) : ORIGIN = 0x20100000, LENGTH = 512K
+		#define RAM_ORIGIN 0x20100000
+		#define RAM_LENGTH 512K
 	#else
 		#error "Unknown MCU package"
 	#endif
 #else
 	#error "Unknown MCU target"
 #endif
+
+	RAM (xrw)  : ORIGIN = RAM_ORIGIN, LENGTH = RAM_LENGTH - _stack_size
+	STACK (rw) : ORIGIN = RAM_ORIGIN + RAM_LENGTH - _stack_size, LENGTH = _stack_size
 }
+
+/*
+ * Bytes reserved for the stack. Set it in your project with -Wl,--defsym=_stack_size=<bytes>.
+ * Default: 1/8 of the RAM, at least 128 and at most 2048 bytes.
+ */
+_stack_size = DEFINED( _stack_size ) ? _stack_size : MAX( 128, MIN( 2048, RAM_LENGTH / 8 ) );
 
 SECTIONS
 {
@@ -358,11 +397,18 @@ SECTIONS
 
 		PROVIDE( end = . );
 
+		.stack (NOLOAD) :
+		{
+			_stack_bottom = .;
+			. += LENGTH(STACK);
+			_stack_top = .;
+		} >STACK
+
 #if TARGET_MCU_LD == 11
-		PROVIDE( _v3f_stack = ORIGIN(RAM) + LENGTH(RAM));
+		PROVIDE( _v3f_stack = _stack_top );
 		PROVIDE( _v5f_stack = ORIGIN(DTCM) + LENGTH(DTCM));
 #else
-		PROVIDE( _eusrstack = ORIGIN(RAM) + LENGTH(RAM));
+		PROVIDE( _eusrstack = _stack_top );
 #endif
 
 #if TARGET_MCU_LD == 2 /* v20x */
