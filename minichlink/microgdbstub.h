@@ -45,6 +45,8 @@ void RVHandleUnsolicitedGDBBreakRequest( void * dev );
 void RVHandleKillRequest( void * dev );
 int RVErase( void * dev, uint32_t memaddy, uint32_t length );
 int RVWriteFlash( void * dev, uint32_t memaddy, uint32_t length, uint8_t * payload );
+// The last RVErase and RVWriteFlash of a program are done.
+int RVFlashDone( void * dev );
 // Write the memory map as XML text to buffer. Returns its length, negative number if fault.
 int RVGetMemoryMap( void * dev, char * buffer, int size );
 
@@ -520,7 +522,10 @@ void HandleGDBPacket( void * dev, char * data, int len )
 		}
 		else if( StringMatch( data, "FlashDone" ) )   //vFlashDone
 		{
-			SendReplyFull( "OK" );
+			if( RVFlashDone( dev ) == 0 )
+				SendReplyFull( "OK" );
+			else
+				SendReplyFull( "E93" );
 		}
 		else if( StringMatch( data, "Kill" ) )   //vKill
 		{

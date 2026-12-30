@@ -31,7 +31,7 @@ int gdbasserting_break = 0;
 
 #define MAX_SOFTWARE_BREAKPOINTS 128
 int num_software_breakpoints = 0;
-uint8_t  software_breakpoint_type[MAX_SOFTWARE_BREAKPOINTS]; // 0 = not in use, 1 = 32-bit, 2 = 16-bit.
+uint8_t  software_breakpoint_type[MAX_SOFTWARE_BREAKPOINTS]; // 0 = not in use, 1 = 32-bit, 2 = 16-bit, 3 = erased, set again by RVFlashDone.
 uint32_t software_breakpoint_addy[MAX_SOFTWARE_BREAKPOINTS];
 uint32_t previous_word_at_breakpoint_address[MAX_SOFTWARE_BREAKPOINTS];
 
@@ -441,7 +441,12 @@ int RVReadMem( void * dev, uint32_t memaddy, uint8_t * payload, int len )
 static int InternalClearFlashOfSoftwareBreakpoint( void * dev, int i )
 {
 	int r;
-	if( software_breakpoint_type[i] == 1 )
+	if( software_breakpoint_type[i] == 3 )
+	{
+		// Erased together with the program, there is nothing to restore.
+		r = 0;
+	}
+	else if( software_breakpoint_type[i] == 1 )
 	{
 		//32-bit instruction
 		r = MCF.WriteBinaryBlob( dev, software_breakpoint_addy[i], 4, (uint8_t*)&previous_word_at_breakpoint_address[i] );
@@ -577,8 +582,34 @@ int RVErase( void * dev, uint32_t memaddy, uint32_t length )
 		exit( -6 );
 	}
 
-	int r = MCF.Erase( dev, InternalRealFlashAddress( dev, memaddy ), length, 0 ); // 0 = not whole chip.
+	memaddy = InternalRealFlashAddress( dev, memaddy );
+
+	// The saved instructions of breakpoints in this area belong to the old program.
+	int i;
+	for( i = 0; i < MAX_SOFTWARE_BREAKPOINTS; i++ )
+	{
+		if( software_breakpoint_type[i] && InternalRealFlashAddress( dev, software_breakpoint_addy[i] ) - memaddy < length )
+			software_breakpoint_type[i] = 3;
+	}
+
+	int r = MCF.Erase( dev, memaddy, length, 0 ); // 0 = not whole chip.
 	return r;
+}
+
+int RVFlashDone( void * dev )
+{
+	// For gdb, breakpoints stay inserted while it loads a program. Set them again in the new program.
+	int i;
+	int ret = 0;
+	for( i = 0; i < MAX_SOFTWARE_BREAKPOINTS; i++ )
+	{
+		if( software_breakpoint_type[i] == 3 )
+		{
+			software_breakpoint_type[i] = 0;
+			if( RVHandleBreakpoint( dev, 1, software_breakpoint_addy[i] ) ) ret = -1;
+		}
+	}
+	return ret;
 }
 
 void RVHandleDisconnect( void * dev )
