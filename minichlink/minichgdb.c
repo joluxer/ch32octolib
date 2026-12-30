@@ -180,6 +180,9 @@ void RVCommandEpilogue( void * dev )
 void RVCommandResetPart( void * dev , int mode)
 {
 	MCF.HaltMode( dev, mode );
+	// A reset clears ebreakm in DCSR. Without it, ebreak raises an exception instead of halting the CPU.
+	if( mode == HALT_MODE_HALT_AND_RESET || mode == HALT_MODE_HALT_BUT_NO_RESET )
+		MCF.SetEnableBreakpoints( dev, 1, 0 );
 	RVCommandPrologue( dev );
 }
 
