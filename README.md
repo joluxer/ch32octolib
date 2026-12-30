@@ -44,17 +44,8 @@ This applies to all CH32 chips and to CH64x. CH5xx chips are not affected, the a
 * If you provide your own startup code (`FUNCONF_OVERRIDE_STARTUP`), it can use the vector tables from the chip headers, these jump to `reset_trampoline` and from there to your `handle_reset`. If you do not want the trampoline, provide your own vector table and check the link address in the map file.
 * Your own linker scripts (`LINKER_SCRIPT`) keep their link address. The trampoline works with any link address. Place `.text.reset_trampoline` in a part of the flash that is visible at 0x0 after reset.
 * The bootloader and run-from-RAM linker scripts in this repository are unchanged.
-* The gdbserver in minichlink announces the flash only at 0x0. Until that is changed, declare the memory in gdb, see below.
+* The gdbserver in minichlink announces the flash at 0x08000000 and at 0x0, `load` works with both link addresses. You do not need to declare the memory with `mem` commands in gdb or in your IDE. If your settings still contain such commands, remove them: they replace the memory map of the gdbserver with regions that gdb does not treat as flash, and `load` only works with the map of the gdbserver.
 * With the OpenOCD from WCH, breakpoints at 0x08000000 are reported not to work on the CH32V003. They work with minichlink.
-
-Memory declaration for gdb, for example for the CH32V003:
-
-```
-mem 0x08000000 0x08004000 ro
-mem 0x20000000 0x20000800 rw
-```
-
-After that, gdb only accesses the declared regions. Add the peripherals if you need them. `load` does not work at this address, flash the chip with minichlink instead.
 
 ### Interrupts are enabled when main is entered, not earlier
 
@@ -112,6 +103,18 @@ You can just try out the debugprintf project, or call SetupDebugPrintf(); and pr
 Via gdbserver built into minichlink!  It works with `gdb-multiarch` as well as in Visual Studio Code 
 
 With `gdb-multiarch`, run `set osabi none` before connecting (`make gdbclient` and the examples do): it otherwise treats the ELF as a Linux program and single-steps by setting breakpoints, which on these chips means rewriting a flash page for every step.
+
+`load` writes the program to the flash, but does not reset the chip. Reset it before:
+
+```
+monitor reset halt
+maintenance flush register-cache
+load
+```
+
+The boot area and the option bytes are read-only for gdb. Use `minichlink -w` to write them.
+
+CH32H41x: do not use `load` and breakpoints in the flash yet. minichlink can only erase the whole flash of this chip, so both destroy the program. `minichlink -w` works for a single image. Erasing by page is an open task, help and test reports from owners of this chip are welcome.
 
 ### RAM that survives a reset
 

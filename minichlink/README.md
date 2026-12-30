@@ -78,5 +78,6 @@ USB and Websocket should work the same across all platforms. For USB HID on linu
 - [ ] Option for writing cleanly (perform whole-chip erase)
 - [ ] Option to verify flash after writing
 - [ ] Optimize flash writing for CH32
+- [ ] Erase the flash of CH32H41x by page (4K, or 8K in dual flash mode) instead of the whole chip. Needed for `load` and breakpoints in gdb, and for writing a second image
 - [ ] Add manual chip selector, for example to be able to perform unbrick
 - [ ] Find a better (stable) way to switch to higher baud rate for serial transport
