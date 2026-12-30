@@ -54,7 +54,7 @@ int main()
 	funPinMode( PD3, GPIO_CFGLR_OUT_10Mhz_PP );
 	funDigitalWrite( PD3, FUN_HIGH );
 
-	// If you set FUNCONF_CUSTOM_MTVEC, make MTVEC point to the function that handles all IRQs.
+	// If you set FUNCONF_TINYVECTOR, make MTVEC point to the function that handles all IRQs.
 #if FUNCONF_TINYVECTOR
 #if TEST_VTF
 	PFIC->VTFADDR[0] = 1|(uint32_t)&EXTI7_0_IRQHandler;

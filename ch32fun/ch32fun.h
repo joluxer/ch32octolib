@@ -1053,11 +1053,7 @@ void funAnalogInit( void );
 // Be sure to call funAnalogInit first.
 int funAnalogRead( int nAnalogNumber );
 
-#if FUNCONF_CUSTOM_MTVEC
-	void handle_reset( void ) __attribute__((naked))  __attribute__((section(".init"))) __attribute__((used));
-#else
-	void handle_reset( void ) __attribute__((naked))  __attribute__((section(".text.handle_reset"))) __attribute__((used));
-#endif
+void handle_reset( void ) __attribute__((naked))  __attribute__((section(".text.handle_reset"))) __attribute__((used));
 
 
 void DefaultIRQHandler( void ) __attribute__((section(VECTOR_HANDLER_SECTION))) __attribute__((naked)) __attribute__((used));
