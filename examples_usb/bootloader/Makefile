@@ -6,6 +6,9 @@ TARGET_MCU:=CH570
 
 ADDITIONAL_C_FILES:=../../extralibs/fsusb.c
 
+# The boot area of the CH32X035 is only 3328 bytes, the bootloader needs LTO to fit reliably.
+EXTRA_CFLAGS+=-flto
+
 ifeq ($(findstring CH32X03,$(TARGET_MCU)),CH32X03)
 LINKER_SCRIPT:=./ch32x035-usb-bootloader.ld
 BOOT_FLASH_CMD?=$(MINICHLINK)/minichlink -w $< bootloader
