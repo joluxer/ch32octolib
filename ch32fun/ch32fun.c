@@ -1399,8 +1399,12 @@ void __ITCM setup_cache( void ) {
 	);
 }
 
+// Both cores run handle_reset. a7 holds the hart id: 0 on V3F, not 0 on V5F.
+// V3F starts first and initializes the memory for both cores.
 void handle_reset( void )
 {
+	// Global pointer.
+	// norelax: the linker must not shorten the load of gp into an access relative to gp.
 	asm volatile( "\n\
 .option push\n\
 .option norelax\n\
@@ -1408,23 +1412,23 @@ void handle_reset( void )
 .option pop\n"
 	);
 
-	asm volatile(
+	// Hart id and stack pointer, each core has its own stack.
+	asm volatile( "\n"
 #if __GNUC__ > 10
-"	.option arch, +zicsr\n"
+".option arch, +zicsr\n"
 #endif
 "	csrr a7, mhartid\n\
 	bnez a7, 5f\n\
 	la sp, _v3f_stack\n\
 	j 3f\n\
-5:	la sp, _v5f_stack\n"
-"3:\n"
+5:	la sp, _v5f_stack\n\
+3:\n"
 	);
 
+	// Clear BSS.
 	// Careful: Use registers to prevent overwriting of self-data.
-	// This clears out BSS.
-	asm volatile(
-	/* v3f already cleared BSS */
-"	bnez a7, 5f\n\
+	asm volatile( "\n\
+	bnez a7, 2f\n\
 	la a0, _sbss\n\
 	la a1, _ebss\n\
 	bgeu a0, a1, 2f\n\
@@ -1432,31 +1436,42 @@ void handle_reset( void )
 	addi a0, a0, 4\n\
 	bltu a0, a1, 1b\n\
 2:\n"
+	: : : "a0", "a1", "memory" );
 
 	// Load ITCM code from FLASH to ITCM.
-"	la a0, _itcm_lma\n\
+	asm volatile( "\n\
+	bnez a7, 2f\n\
+	la a0, _itcm_lma\n\
 	la a1, _itcm_vma_start\n\
 	la a2, _itcm_vma_end\n\
 	bgeu a1, a2, 2f\n\
-1:	lw a3, (a0)\n\
-	sw a3, (a1)\n\
+1:	lw a3, 0(a0)\n\
+	sw a3, 0(a1)\n\
 	addi a0, a0, 4\n\
 	addi a1, a1, 4\n\
 	bltu a1, a2, 1b\n\
 2:\n"
-	// Load DTCM code from FLASH to DTCM.
-"	la a0, _dtcm_lma\n\
+	: : : "a0", "a1", "a2", "a3", "memory" );
+
+	// Load DTCM data from FLASH to DTCM.
+	asm volatile( "\n\
+	bnez a7, 2f\n\
+	la a0, _dtcm_lma\n\
 	la a1, _dtcm_vma_start\n\
 	la a2, _dtcm_vma_end\n\
 	bgeu a1, a2, 2f\n\
-1:	lw a3, (a0)\n\
-	sw a3, (a1)\n\
+1:	lw a3, 0(a0)\n\
+	sw a3, 0(a1)\n\
 	addi a0, a0, 4\n\
 	addi a1, a1, 4\n\
 	bltu a1, a2, 1b\n\
 2:\n"
-	// This loads DATA from FLASH to RAM.
-"	la a0, _data_lma\n\
+	: : : "a0", "a1", "a2", "a3", "memory" );
+
+	// Load DATA from FLASH to RAM.
+	asm volatile( "\n\
+	bnez a7, 2f\n\
+	la a0, _data_lma\n\
 	la a1, _data_vma\n\
 	la a2, _edata\n\
 	beq a1, a2, 2f\n\
@@ -1465,80 +1480,102 @@ void handle_reset( void )
 	addi a0, a0, 4\n\
 	addi a1, a1, 4\n\
 	bltu a1, a2, 1b\n\
-2:5:\n"
-#ifdef CPLUSPLUS
-	// Call __libc_init_array function
-"	call %0 \n\t"
-: : "i" (__libc_init_array)
-#else
-: :
-#endif
-: "a0", "a1", "a2", "a3", "memory"
-);
-
-	// Setup the interrupt vector, processor status and INTSYSCR.
-	asm volatile(
-"	bnez a7, 5f\n\
-	la a3, 0x12370303\n\
-	csrw 0xbc0, a3\n\
-	j 3f\n\
-5:	la a3, 0x12378400\n\
-	csrw 0xbc0, a3\n\
-3:\n"
-
-#if !defined( DISABLED_FLOAT )
-"	li a3, 0x7888\n\
-	csrs mstatus, a3\n"
-#else
-"	li a3, 0x1888\n\
-	csrs mstatus, a3\n"
-#endif
-
-#if FUNCONF_ENABLE_HPE
-"	bnez a7, 5f\n\
-	li a3, 0x01\n\
-	csrw 0xBC1, a3\n\
-	li a3, 0x0b\n\
-	csrw 0x804, a3\n\
-	j 3f\n\
-5:	li a3, 0x07\n\
-	csrw 0xBC1, a3\n\
-	li a3, 0x0b\n\
-	csrw 0x804, a3\n\
-3:\n"
-#endif
-	: : : "a3", "memory"
-	);
-
+2:\n"
+	: : : "a0", "a1", "a2", "a3", "memory" );
 
 #if !defined(FUNCONF_TINYVECTOR) || !FUNCONF_TINYVECTOR
-	asm volatile(
-"	la a3, InterruptVector\n\
-	ori a3, a3, 3\n\
+	// Interrupt vector table. The table is aligned, the low bits of mtvec select the mode.
+	asm volatile( "\n\
+	la a3, InterruptVector\n\
+	ori a3, a3, %[mtvecMode]\n\
 	csrw mtvec, a3\n"
-	: : [InterruptVector]"r"(InterruptVector) : "a3", "memory"
-	);
+	: : [mtvecMode]"i"(
+		  ( 1 << 0 )	// MODE0: one table entry per interrupt number
+		| ( 1 << 1 ) )	// MODE1: entries are absolute addresses, not jump instructions
+	: "a3", "memory" );
 #endif
 
+	// Core configuration (corecfgr, CSR 0xbc0).
+	// Bits 31:16 are the clock dividers of the FPU, 0x1237 is the reset value of V3F.
+	// The meaning of the set bits in 15:0 (pipeline, prediction) is not documented.
+	asm volatile( "\n\
+	bnez a7, 5f\n\
+	li a3, 0x12370303\n\
+	csrw 0xbc0, a3\n\
+	j 3f\n\
+5:	li a3, 0x12378400\n\
+	csrw 0xbc0, a3\n\
+3:\n"
+	: : : "a3", "memory" );
+
+	// Processor status.
+	asm volatile( "\n\
+	li a3, %[mstatusBits]\n\
+	csrs mstatus, a3\n"
+	: : [mstatusBits]"i"(
+		  ( 3 << 11 )	// MPP = 3: mret stays in machine mode
+#if !defined( DISABLED_FLOAT )
+		| ( 3 << 13 )	// FS = 3: FPU on
+#endif
+		| ( 1 << 7 ) )	// MPIE: mret copies it to MIE, interrupts are enabled in main
+	: "a3", "memory" );
+
+#if FUNCONF_ENABLE_HPE
+	// Interrupt nesting depth (inestcr, CSR 0xbc1) and INTSYSCR (CSR 0x804).
+	asm volatile( "\n\
+	li a3, %[inestcrV3f]\n\
+	beqz a7, 3f\n\
+	li a3, %[inestcrV5f]\n\
+3:	csrw 0xbc1, a3\n\
+	li a3, %[intsyscr]\n\
+	csrw 0x804, a3\n"
+	: : [inestcrV3f]"i"( 0x01 ),	// NEST_LVL: 2 nesting levels
+	[inestcrV5f]"i"( 0x07 ),	// NEST_LVL: 8 nesting levels
+	[intsyscr]"i"(
+		  ( 1 << 0 )	// HWSTKEN: hardware saves the caller-saved registers (HPE)
+		| ( 1 << 1 )	// INESTEN: interrupt nesting
+		| ( 1 << 3 ) )	// PMTCFG = 2 on QingKe V4F, not documented for V3F and V5F
+	: "a3", "memory" );
+#endif
+
+#ifdef CPLUSPLUS
+	// Call the C++ constructors.
+	asm volatile( "call %[initArray]\n"
+	: : [initArray]"i"(__libc_init_array)
+	: "ra", "a0", "a1", "a2", "a3", "a4", "a5", "t0", "t1", "t2", "memory" );
+#endif
+
+	// Start SysTick, Delay_Us() and Delay_Ms() depend on it.
+	asm volatile( "\n\
+	li a5, %[sysTickCtlr]\n\
+	li a4, %[ctlr]\n\
+	sw a4, 0(a5)\n"
+	: : [sysTickCtlr]"i"(&SysTick->CTLR),
+	[ctlr]"i"(
+		SYSTICK_CTLR_STE	// counter on
 #if defined( FUNCONF_SYSTICK_USE_HCLK ) && FUNCONF_SYSTICK_USE_HCLK
-	SysTick->CTLR = 5;
-#else
-	SysTick->CTLR = 1;
+		| SYSTICK_CTLR_STCLK	// count HCLK, otherwise HCLK/8
 #endif
-
-
+	)
+	: "a4", "a5", "memory" );
 
 #if defined(FUNCONF_ICACHE_EN) && FUNCONF_ICACHE_EN
-	setup_cache();
+	// Enable the instruction cache.
+	asm volatile( "call %[setupCache]\n"
+	: : [setupCache]"i"(setup_cache)
+	: "ra", "a0", "memory" );
 #endif
 
-	asm volatile(
-"	bnez a7, 5f\n\
-	csrw mepc, %[main]\n\
-	mret\n\
-5: 	csrw mepc, %[start_v5f]\n\
+	// Continue in main (V3F) or start_v5f (V5F): mret jumps to mepc and applies MPP and MPIE
+	// from mstatus.
+	asm volatile( "\n\
+	la a5, %[main]\n\
+	beqz a7, 3f\n\
+	la a5, %[startV5f]\n\
+3:	csrw mepc, a5\n\
 	mret\n"
-	: : [main]"r"(main), [start_v5f]"r"(start_v5f) );
+	: : [main]"i"(main), [startV5f]"i"(start_v5f)
+	: "a5", "memory" );
 }
 #endif
 #endif
