@@ -105,6 +105,23 @@ Via gdbserver built into minichlink!  It works with `gdb-multiarch` as well as i
 
 With `gdb-multiarch`, run `set osabi none` before connecting (`make gdbclient` and the examples do): it otherwise treats the ELF as a Linux program and single-steps by setting breakpoints, which on these chips means rewriting a flash page for every step.
 
+### RAM that survives a reset
+
+Variables in the section `.noinit` are neither cleared nor initialized by the startup code. They keep their value over a reset, for example to pass data between a bootloader and an application. After power-on, their content is undefined.
+
+```
+struct Handover { uint32_t magic; uint32_t command; };
+__attribute__((section(".noinit"))) volatile struct Handover handover;
+```
+
+Set the size in the Makefile of your project, it is rounded up to 16 bytes. Without it, the linker reports that the region `NOINIT` overflowed.
+
+```
+LDFLAGS+=-Wl,--defsym=_noinit_size=16
+```
+
+The area is at the end of the RAM, the stack starts below it. The address depends only on the RAM size of the chip and on `_noinit_size`. Programs that share the area need the same `_noinit_size`. Put everything into one struct, the linker does not guarantee the order of single variables.
+
 ## Building and Flashing
 
 ```

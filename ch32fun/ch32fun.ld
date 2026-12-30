@@ -7,7 +7,8 @@ ENTRY( InterruptVector )
  *
  * The RAM of the chip (RAM_ORIGIN, RAM_LENGTH) is divided into regions, from bottom to top:
  * - RAM: data and BSS
- * - STACK: _stack_size bytes, the stack starts at the end of the RAM and grows down
+ * - STACK: _stack_size bytes, the stack starts at the end of this region and grows down
+ * - NOINIT: _noinit_size bytes at the end of the RAM, the startup code does not touch them
  */
 MEMORY
 {
@@ -176,8 +177,9 @@ MEMORY
 	#error "Unknown MCU target"
 #endif
 
-	RAM (xrw)  : ORIGIN = RAM_ORIGIN, LENGTH = RAM_LENGTH - _stack_size
-	STACK (rw) : ORIGIN = RAM_ORIGIN + RAM_LENGTH - _stack_size, LENGTH = _stack_size
+	RAM (xrw)   : ORIGIN = RAM_ORIGIN, LENGTH = RAM_LENGTH - _noinit_size - _stack_size
+	STACK (rw)  : ORIGIN = RAM_ORIGIN + RAM_LENGTH - _noinit_size - _stack_size, LENGTH = _stack_size
+	NOINIT (rw) : ORIGIN = RAM_ORIGIN + RAM_LENGTH - _noinit_size, LENGTH = _noinit_size
 }
 
 /*
@@ -185,6 +187,12 @@ MEMORY
  * Default: 1/8 of the RAM, at least 128 and at most 2048 bytes.
  */
 _stack_size = DEFINED( _stack_size ) ? _stack_size : MAX( 128, MIN( 2048, RAM_LENGTH / 8 ) );
+
+/*
+ * Bytes reserved for the section .noinit. Set it in your project with -Wl,--defsym=_noinit_size=<bytes>.
+ * Default: 0. The size is rounded up to 16 bytes, the alignment of the stack below.
+ */
+_noinit_size = DEFINED( _noinit_size ) ? ALIGN( _noinit_size, 16 ) : 0;
 
 SECTIONS
 {
@@ -403,6 +411,11 @@ SECTIONS
 			. += LENGTH(STACK);
 			_stack_top = .;
 		} >STACK
+
+		.noinit (NOLOAD) :
+		{
+			*(.noinit .noinit.*)
+		} >NOINIT
 
 #if TARGET_MCU_LD == 11
 		PROVIDE( _v3f_stack = _stack_top );
