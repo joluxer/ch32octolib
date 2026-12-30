@@ -65,7 +65,7 @@ typedef enum IRQn
 	.balign  2\n\
 	.option   push;\n\
 	.option   norvc;\n\
-	j reset_trampoline\n\
+" ISR_HANDLER_INITIAL_JUMP "\
 	.word   0 \n\
 	j   NMI_Handler                /* NMI */ \n\
 	j   HardFault_Handler          /* Hard Fault */ \n\

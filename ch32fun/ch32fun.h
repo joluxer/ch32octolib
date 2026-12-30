@@ -86,7 +86,7 @@
                                         // If you are using that, consider using INTERRUPT_DECORATOR as an attribute to your interrupt handlers.
 #define FUNCONF_USE_5V_VDD 0            // V103: enable this to run at 5V - x035: autodetected
 #define FUNCONF_DEBUG_HARDFAULT    1    // Log fatal errors with "printf"
-#define FUNCONF_ISR_IN_RAM 0            // Put the interrupt vector in RAM.
+#define FUNCONF_ISR_IN_RAM 0            // Put the interrupt vector in RAM. Not used with FUNCONF_TINYVECTOR.
 #define FUNCONF_SUPPORT_CONSTRUCTORS 0	// Call functions with __attribute__((constructor)) in SystemInit()
 #define FUNCONF_ICACHE_EN 1				// Enables ICache on cores that support it, may require power-down + power up to work properly at flash time.
 #define FUNCONF_OVERRIDE_STARTUP 0      // User code will have its own `handle_reset` and `InterruptVector`
@@ -423,9 +423,14 @@ typedef enum {RESET = 0, SET = !RESET} FlagStatus, ITStatus;
 
 #if FUNCONF_ISR_IN_RAM
 	#define VECTOR_HANDLER_SECTION ".data.vector_handler"
-	#define ISR_HANDLER_INITIAL_JUMP ".word 0x00000000\n"
 #else
 	#define VECTOR_HANDLER_SECTION ".text.vector_handler"
+#endif
+
+// Slot 0 of the vector table. A table in RAM is not used for the reset, the reset jump is in .init then.
+#if FUNCONF_ISR_IN_RAM && !FUNCONF_TINYVECTOR
+	#define ISR_HANDLER_INITIAL_JUMP ".word 0x00000000\n"
+#else
 	#define ISR_HANDLER_INITIAL_JUMP "j reset_trampoline\n"
 #endif
 

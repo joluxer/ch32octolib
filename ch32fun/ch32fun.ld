@@ -6,7 +6,7 @@ ENTRY( InterruptVector )
  * CH5xx: The address of the flash is 0x0, there is no alias.
  *
  * The RAM of the chip (RAM_ORIGIN, RAM_LENGTH) is divided into regions, from bottom to top:
- * - RAM: data and BSS
+ * - RAM: the vector table with FUNCONF_ISR_IN_RAM, then data and BSS
  * - STACK: _stack_size bytes, the stack starts at the end of this region and grows down
  * - NOINIT: _noinit_size bytes at the end of the RAM, the startup code does not touch them
  */
@@ -208,6 +208,20 @@ SECTIONS
 			. = ALIGN(4);
 			_einit = .;
 		} >FLASH AT>FLASH
+
+		/*
+		 * Vector table with FUNCONF_ISR_IN_RAM, otherwise empty. mtvec needs an alignment of 1 KB. The
+		 * table has to stay the first section in RAM: the start of the RAM is aligned, no gap is needed.
+		 */
+		.ram_vector_table :
+		{
+			_vector_table_vma_start = .;
+			KEEP(*(.ram_vector_table))
+			. = ALIGN(4);
+			_vector_table_vma_end = .;
+		} >RAM AT>FLASH
+		_vector_table_lma = LOADADDR( .ram_vector_table );
+		ASSERT( ( _vector_table_vma_start & 0x3ff ) == 0, "The vector table in RAM is not aligned to 1 KB" )
 
 #if TARGET_MCU_LD == 8 || TARGET_MCU_LD == 9 || TARGET_MCU_LD == 10
 		.highcodelalign : 

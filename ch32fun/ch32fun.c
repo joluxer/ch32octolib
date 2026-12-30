@@ -1074,11 +1074,10 @@ void UHSIF_IRQHandler( void )		__attribute__((section(VECTOR_HANDLER_SECTION))) 
 void USART_WKUP_IRQHandler( void )		__attribute__((section(VECTOR_HANDLER_SECTION))) __attribute((weak,alias("DefaultIRQHandler"))) __attribute__((used));
 
 #if !FUNCONF_OVERRIDE_STARTUP
-#if FUNCONF_ISR_IN_RAM
+#if FUNCONF_ISR_IN_RAM && !FUNCONF_TINYVECTOR
 	void Init()         __attribute__((naked)) __attribute((section(".init"))) __attribute((weak,alias("InitDefault"))) __attribute((naked));
 	void InitDefault()  __attribute__((naked)) __attribute((section(".init"))) __attribute((naked));
 
-#if !defined(FUNCONF_TINYVECTOR) || !FUNCONF_TINYVECTOR
 	void InitDefault( void )
 	{
 		asm volatile( "\n\
@@ -1088,12 +1087,9 @@ void USART_WKUP_IRQHandler( void )		__attribute__((section(VECTOR_HANDLER_SECTIO
 			j reset_trampoline\n\
 		.option   pop;\n" );
 	}
-#else
-	void InitDefault()   __attribute__((naked)) __attribute((section(".init"))) __attribute((weak,alias("reset_trampoline")));
-#endif
 
-	void InterruptVector()         __attribute__((naked)) __attribute((section(VECTOR_HANDLER_SECTION))) __attribute((weak,alias("InterruptVectorDefault"))) __attribute((naked));
-	void InterruptVectorDefault()  __attribute__((naked)) __attribute((section(VECTOR_HANDLER_SECTION))) __attribute((naked));
+	void InterruptVector()         __attribute__((naked)) __attribute((section(".ram_vector_table"))) __attribute((weak,alias("InterruptVectorDefault"))) __attribute((naked));
+	void InterruptVectorDefault()  __attribute__((naked)) __attribute((section(".ram_vector_table"))) __attribute((naked));
 	void InterruptVectorDefault( void )
 	{
 		asm volatile( DEFAULT_INTERRUPT_VECTOR_CONTENTS );
@@ -1153,7 +1149,7 @@ void reset_trampoline( void )
 // Order of the tasks:
 // - gp and sp, the PC is at the link address already, see reset_trampoline
 // - BSS and DATA, and other sections that are copied to RAM
-// - mtvec: follows DATA, because DATA holds the vector table with FUNCONF_ISR_IN_RAM
+// - mtvec: follows the copies to RAM, because they include the vector table with FUNCONF_ISR_IN_RAM
 // - mstatus and the core configuration
 // - C++ constructors, they run with interrupts disabled
 // - SysTick
@@ -1188,6 +1184,21 @@ void handle_reset( void )
 	blt a0, a1, 1b\n\
 2:\n"
 	: : : "a0", "a1", "a2", "memory" );
+
+#if FUNCONF_ISR_IN_RAM && !FUNCONF_TINYVECTOR
+	// Load the vector table from FLASH to RAM.
+	asm volatile( "\n\
+	la a0, _vector_table_lma\n\
+	la a1, _vector_table_vma_start\n\
+	la a2, _vector_table_vma_end\n\
+1:	lw a3, 0(a0)\n\
+	sw a3, 0(a1)\n\
+	addi a0, a0, 4\n\
+	addi a1, a1, 4\n\
+	bltu a1, a2, 1b\n\
+2:\n"
+	: : : "a0", "a1", "a2", "a3", "memory" );
+#endif
 
 	// Load DATA from FLASH to RAM.
 	asm volatile( "\n\
@@ -1311,6 +1322,21 @@ void handle_reset( void )
 	: : : "a0", "a1", "a2", "a3", "memory" );
 #endif
 
+#if FUNCONF_ISR_IN_RAM && !FUNCONF_TINYVECTOR
+	// Load the vector table from FLASH to RAM.
+	asm volatile( "\n\
+	la a0, _vector_table_lma\n\
+	la a1, _vector_table_vma_start\n\
+	la a2, _vector_table_vma_end\n\
+1:	lw a3, 0(a0)\n\
+	sw a3, 0(a1)\n\
+	addi a0, a0, 4\n\
+	addi a1, a1, 4\n\
+	bltu a1, a2, 1b\n\
+2:\n"
+	: : : "a0", "a1", "a2", "a3", "memory" );
+#endif
+
 	// Load DATA from FLASH to RAM.
 	asm volatile( "\n\
 	la a0, _data_lma\n\
@@ -1335,6 +1361,7 @@ void handle_reset( void )
 	[mtvecMode]"i"(
 		  ( 1 << 0 )	// MODE0: one table entry per interrupt number
 		| ( 1 << 1 ) )	// MODE1: entries are absolute addresses, not jump instructions
+			// V3A (CH32V103, CH571/CH573) has no MODE1, its table holds jump instructions.
 	: "a3", "memory" );
 #endif
 
@@ -1483,6 +1510,22 @@ void handle_reset( void )
 	bltu a1, a2, 1b\n\
 2:\n"
 	: : : "a0", "a1", "a2", "a3", "memory" );
+
+#if FUNCONF_ISR_IN_RAM && !FUNCONF_TINYVECTOR
+	// Load the vector table from FLASH to RAM.
+	asm volatile( "\n\
+	bnez a7, 2f\n\
+	la a0, _vector_table_lma\n\
+	la a1, _vector_table_vma_start\n\
+	la a2, _vector_table_vma_end\n\
+1:	lw a3, 0(a0)\n\
+	sw a3, 0(a1)\n\
+	addi a0, a0, 4\n\
+	addi a1, a1, 4\n\
+	bltu a1, a2, 1b\n\
+2:\n"
+	: : : "a0", "a1", "a2", "a3", "memory" );
+#endif
 
 	// Load DATA from FLASH to RAM.
 	asm volatile( "\n\

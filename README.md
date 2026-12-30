@@ -75,6 +75,14 @@ LDFLAGS+=-Wl,--defsym=_stack_size=512
 * CH32H41x: `_stack_size` is the stack of the V3F core. The stack of the V5F core in the DTCM is not reserved.
 * Your own linker scripts, and the bootloader and run-from-RAM linker scripts in this repository, do not reserve a stack.
 
+### `FUNCONF_ISR_IN_RAM` has its own section
+
+The option now also works on CH32 chips. The vector table is in the section `.ram_vector_table` at the start of the RAM.
+
+* If you use the option with your own linker script (`LINKER_SCRIPT`), copy the section `.ram_vector_table` and its symbols from `ch32fun/ch32fun.ld`. Without them, the linker reports undefined symbols.
+* Only the table and the default handlers are in RAM. Your handlers stay in flash, unless you put them into RAM yourself, for example with `__attribute__((section(".data.vector_handler")))`.
+* CH32V103, CH571 and CH573: the vector table holds jump instructions. These do not reach from RAM to flash, your handlers must be in RAM too.
+
 ### `FUNCONF_CUSTOM_MTVEC` is removed
 
 To set `mtvec` in your application, use `FUNCONF_TINYVECTOR`. The startup code does not write `mtvec` then. See `examples/vector_free_table_irq`.

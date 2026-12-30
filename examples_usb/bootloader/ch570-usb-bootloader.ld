@@ -18,6 +18,20 @@ SECTIONS
 		_einit = .;
 	} >FLASH AT>FLASH
 
+	/*
+	 * Vector table with FUNCONF_ISR_IN_RAM, otherwise empty. mtvec needs an alignment of 1 KB. The
+	 * table has to stay the first section in RAM: the start of the RAM is aligned, no gap is needed.
+	 */
+	.ram_vector_table :
+	{
+		_vector_table_vma_start = .;
+		KEEP(*(.ram_vector_table))
+		. = ALIGN(4);
+		_vector_table_vma_end = .;
+	} >RAM AT>FLASH
+	_vector_table_lma = LOADADDR( .ram_vector_table );
+	ASSERT( ( _vector_table_vma_start & 0x3ff ) == 0, "The vector table in RAM is not aligned to 1 KB" )
+
 	.highcodelalign :
 	{
 		. = ALIGN(4);
