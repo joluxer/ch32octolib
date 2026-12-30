@@ -30,6 +30,40 @@ Currently, there is support for the ch32x035, ch32v002, ch32v004, ch32v005, ch32
 
 GDB is mostly tested on the 003, but works, to a limited degree on the other processors.
 
+## Breaking Changes
+
+These changes affect projects that were written for upstream ch32fun.
+
+### CH32: the flash is linked at 0x08000000
+
+This applies to all CH32 chips and to CH64x. CH5xx chips are not affected, the address of their flash is 0x0.
+
+* Addresses in the ELF, map, listing and Intel HEX files start at 0x08000000 instead of 0x0. The generated .bin is flashed as before.
+* Reset still starts in the alias of the flash at 0x0. The reset vector jumps to `reset_trampoline`, which jumps to the link address of `handle_reset`.
+* If you provide your own vector table, slot 0 must jump to `reset_trampoline`, not to `handle_reset`. Otherwise the startup code runs in the alias and sets up wrong addresses, there is no error message.
+* If you provide your own startup code (`FUNCONF_OVERRIDE_STARTUP`), it can use the vector tables from the chip headers, these jump to `reset_trampoline` and from there to your `handle_reset`. If you do not want the trampoline, provide your own vector table and check the link address in the map file.
+* Your own linker scripts (`LINKER_SCRIPT`) keep their link address. The trampoline works with any link address. Place `.text.reset_trampoline` in a part of the flash that is visible at 0x0 after reset.
+* The bootloader and run-from-RAM linker scripts in this repository are unchanged.
+* The gdbserver in minichlink announces the flash only at 0x0. Until that is changed, declare the memory in gdb, see below.
+* With the OpenOCD from WCH, breakpoints at 0x08000000 are reported not to work on the CH32V003. They work with minichlink.
+
+Memory declaration for gdb, for example for the CH32V003:
+
+```
+mem 0x08000000 0x08004000 ro
+mem 0x20000000 0x20000800 rw
+```
+
+After that, gdb only accesses the declared regions. Add the peripherals if you need them. `load` does not work at this address, flash the chip with minichlink instead.
+
+### Interrupts are enabled when main is entered, not earlier
+
+C++ constructors run with interrupts disabled, on all chips and with every setting of `FUNCONF_ENABLE_HPE`.
+
+### `FUNCONF_CUSTOM_MTVEC` is removed
+
+To set `mtvec` in your application, use `FUNCONF_TINYVECTOR`. The startup code does not write `mtvec` then. See `examples/vector_free_table_irq`.
+
 ## Getting Started
 
 For installation / setup instructions, see the [wiki page here](https://github.com/cnlohr/ch32fun/wiki/Installation)
