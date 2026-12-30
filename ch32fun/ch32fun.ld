@@ -150,6 +150,10 @@ SECTIONS
 			. = ALIGN(4);
 			KEEP(*(SORT_NONE(.init)))
 			. = ALIGN(4);
+			/* The reset code directly follows the vector table. */
+			*(.text.reset_trampoline)
+			*(.text.handle_reset)
+			. = ALIGN(4);
 			_einit = .;
 		} >FLASH AT>FLASH
 

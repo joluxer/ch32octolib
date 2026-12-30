@@ -119,7 +119,7 @@ typedef enum IRQn
 	.balign  2\n\
 	.option   push;\n\
 	.option   norvc;\n\
-	j handle_reset\n\
+	j reset_trampoline\n\
 	.word   0 \n\
 	.word   NMI_Handler                /* NMI */ \n\
 	.word   HardFault_Handler          /* Hard Fault */ \n\

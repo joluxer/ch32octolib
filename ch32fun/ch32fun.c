@@ -44,6 +44,7 @@ void NMI_RCC_CSS_IRQHandler( void )
 
 // Startup Code
 void InterruptVectorDefault( void )
+void reset_trampoline( void )
 void handle_reset( void )
 
 // Configuration-specific I/O
@@ -1086,11 +1087,11 @@ void handle_reset( void ) __attribute__((section(".text.handle_reset")));
 		.align  2\n\
 		.option   push;\n\
 		.option   norvc;\n\
-			j handle_reset\n\
+			j reset_trampoline\n\
 		.option   pop;\n" );
 	}
 #else
-	void InitDefault()   __attribute__((naked)) __attribute((section(".init"))) __attribute((weak,alias("handle_reset")));
+	void InitDefault()   __attribute__((naked)) __attribute((section(".init"))) __attribute((weak,alias("reset_trampoline")));
 #endif
 
 	void InterruptVector()         __attribute__((naked)) __attribute((section(VECTOR_HANDLER_SECTION))) __attribute((weak,alias("InterruptVectorDefault"))) __attribute((naked));
@@ -1112,7 +1113,7 @@ void handle_reset( void ) __attribute__((section(".text.handle_reset")));
 			.align  2\n\
 			.option   push;\n\
 			.option   norvc;\n\
-			j handle_reset\n\
+			j reset_trampoline\n\
 			.option   pop;\n" );
 		#endif
 	}
@@ -1126,6 +1127,21 @@ void handle_reset( void ) __attribute__((section(".text.handle_reset")));
 #endif
 
 
+// The reset vector jumps here. At reset, the PC is in the alias of the flash at 0x0, which can
+// differ from the link address. lui/jalr jump to the absolute link address of handle_reset.
+// norelax: the linker must not change the instructions, the jump has to stay absolute.
+// Also available with FUNCONF_OVERRIDE_STARTUP, as the vector tables in the chip headers refer to it.
+void reset_trampoline( void )
+{
+	asm volatile( "\n\
+.option push\n\
+.option norelax\n\
+	lui t0, %hi(handle_reset)\n\
+	jalr zero, %lo(handle_reset)(t0)\n\
+.option pop\n"
+	);
+}
+
 #if !FUNCONF_OVERRIDE_STARTUP
 
 // Startup code, common rules for the variants of handle_reset below.
@@ -1137,7 +1153,7 @@ void handle_reset( void ) __attribute__((section(".text.handle_reset")));
 // - No C code and no "r" or "m" operands.
 //
 // Order of the tasks:
-// - gp and sp
+// - gp and sp, the PC is at the link address already, see reset_trampoline
 // - BSS and DATA, and other sections that are copied to RAM
 // - mtvec: follows DATA, because DATA holds the vector table with FUNCONF_ISR_IN_RAM
 // - mstatus and the core configuration

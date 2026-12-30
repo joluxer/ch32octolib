@@ -426,7 +426,7 @@ typedef enum {RESET = 0, SET = !RESET} FlagStatus, ITStatus;
 	#define ISR_HANDLER_INITIAL_JUMP ".word 0x00000000\n"
 #else
 	#define VECTOR_HANDLER_SECTION ".text.vector_handler"
-	#define ISR_HANDLER_INITIAL_JUMP "j handle_reset\n"
+	#define ISR_HANDLER_INITIAL_JUMP "j reset_trampoline\n"
 #endif
 
 #ifdef CH32V003
@@ -1053,6 +1053,7 @@ void funAnalogInit( void );
 // Be sure to call funAnalogInit first.
 int funAnalogRead( int nAnalogNumber );
 
+void reset_trampoline( void ) __attribute__((naked)) __attribute__((section(".text.reset_trampoline"))) __attribute__((used));
 void handle_reset( void ) __attribute__((naked))  __attribute__((section(".text.handle_reset"))) __attribute__((used));
 
 
