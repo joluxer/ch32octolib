@@ -1128,10 +1128,29 @@ void handle_reset( void ) __attribute__((section(".text.handle_reset")));
 
 #if !FUNCONF_OVERRIDE_STARTUP
 
+// Startup code, common rules for the variants of handle_reset below.
+//
+// handle_reset is naked (see ch32fun.h): GCC adds no prologue and reserves no stack frame.
+// - One asm statement per task. A jump and its target are always in the same statement.
+// - Basic asm until sp is set. After that, extended asm with "i" operands only: these are
+//   constants and symbols, for which GCC emits no code of its own.
+// - No C code and no "r" or "m" operands.
+//
+// Order of the tasks:
+// - gp and sp
+// - BSS and DATA, and other sections that are copied to RAM
+// - mtvec: follows DATA, because DATA holds the vector table with FUNCONF_ISR_IN_RAM
+// - mstatus and the core configuration
+// - C++ constructors, they run with interrupts disabled
+// - SysTick
+// - main, entered with mret, which enables interrupts
+
 #if defined( CH32V003 ) || defined( CH32X03x ) || defined(CH32V00x)
 
 void handle_reset( void )
 {
+	// Global pointer and stack pointer.
+	// norelax: the linker must not shorten the load of gp into an access relative to gp.
 	asm volatile( "\n\
 .option push\n\
 .option norelax\n\
@@ -1141,37 +1160,24 @@ void handle_reset( void )
 #if __GNUC__ > 10
 ".option arch, +zicsr\n"
 #endif
-	// Setup the interrupt vector, processor status and INTSYSCR.
+	);
 
-#if FUNCONF_ENABLE_HPE	// Enabled nested and hardware (HPE) stack, since it's really good on the x035.
-"	li a3, 0x1888\n\
-	csrs mstatus, a3\n"
-"	li a3, 0x0b\n\
-	csrw 0x804, a3\n"
-#else
-"	li a0, 0x1880\n\
-	csrw mstatus, a0\n"
-#endif
-#if !defined(FUNCONF_TINYVECTOR) || !FUNCONF_TINYVECTOR
-"	la a3, InterruptVector\n\
-	ori a3, a3, 3\n\
-	csrw mtvec, a3\n"
-#endif
-	: : : "a0", "a3", "memory");
-
+	// Clear BSS.
 	// Careful: Use registers to prevent overwriting of self-data.
-	// This clears out BSS.
-asm volatile(
-"	la a0, _sbss\n\
+	asm volatile( "\n\
+	la a0, _sbss\n\
 	la a1, _ebss\n\
 	li a2, 0\n\
 	bge a0, a1, 2f\n\
 1:	sw a2, 0(a0)\n\
 	addi a0, a0, 4\n\
 	blt a0, a1, 1b\n\
-2:"
-	// This loads DATA from FLASH to RAM.
-"	la a0, _data_lma\n\
+2:\n"
+	: : : "a0", "a1", "a2", "memory" );
+
+	// Load DATA from FLASH to RAM.
+	asm volatile( "\n\
+	la a0, _data_lma\n\
 	la a1, _data_vma\n\
 	la a2, _edata\n\
 1:	beq a1, a2, 2f\n\
@@ -1181,26 +1187,68 @@ asm volatile(
 	addi a1, a1, 4\n\
 	bne a1, a2, 1b\n\
 2:\n"
+	: : : "a0", "a1", "a2", "a3", "memory" );
+
+#if !defined(FUNCONF_TINYVECTOR) || !FUNCONF_TINYVECTOR
+	// Interrupt vector table. The table is aligned, the low bits of mtvec select the mode.
+	asm volatile( "\n\
+	la a3, InterruptVector\n\
+	ori a3, a3, %[mtvecMode]\n\
+	csrw mtvec, a3\n"
+	: : [mtvecMode]"i"(
+		  ( 1 << 0 )	// MODE0: one table entry per interrupt number
+		| ( 1 << 1 ) )	// MODE1: entries are absolute addresses, not jump instructions
+	: "a3", "memory" );
+#endif
+
+	// Processor status.
+	asm volatile( "\n\
+	li a0, %[mstatus]\n\
+	csrw mstatus, a0\n"
+	: : [mstatus]"i"(
+		  ( 3 << 11 )	// MPP = 3: mret stays in machine mode
+		| ( 1 << 7 ) )	// MPIE: mret copies it to MIE, interrupts are enabled in main
+	: "a0", "memory" );
+
+#if FUNCONF_ENABLE_HPE	// Enabled nested and hardware (HPE) stack, since it's really good on the x035.
+	// INTSYSCR (CSR 0x804).
+	asm volatile( "\n\
+	li a3, %[intsyscr]\n\
+	csrw 0x804, a3\n"
+	: : [intsyscr]"i"(
+		  ( 1 << 0 )	// HWSTKEN: hardware saves the caller-saved registers (HPE)
+		| ( 1 << 1 ) )	// INESTEN: interrupt nesting
+	: "a3", "memory" );
+#endif
+
 #ifdef CPLUSPLUS
-	// Call __libc_init_array function
-"	call %0 \n\t"
-: : "i" (__libc_init_array) 
-: "a0", "a1", "a2", "a3", "a4", "a5", "t0", "t1", "t2", "memory"
-#else
-: : : "a0", "a1", "a2", "a3", "memory"
+	// Call the C++ constructors.
+	asm volatile( "call %[initArray]\n"
+	: : [initArray]"i"(__libc_init_array)
+	: "ra", "a0", "a1", "a2", "a3", "a4", "a5", "t0", "t1", "t2", "memory" );
 #endif
-);
 
+	// Start SysTick, Delay_Us() and Delay_Ms() depend on it.
+	asm volatile( "\n\
+	li a5, %[sysTickCtlr]\n\
+	li a4, %[ctlr]\n\
+	sw a4, 0(a5)\n"
+	: : [sysTickCtlr]"i"(&SysTick->CTLR),
+	[ctlr]"i"(
+		SYSTICK_CTLR_STE	// counter on
 #if defined( FUNCONF_SYSTICK_USE_HCLK ) && FUNCONF_SYSTICK_USE_HCLK
-	SysTick->CTLR = 5;
-#else
-	SysTick->CTLR = 1;
+		| SYSTICK_CTLR_STCLK	// count HCLK, otherwise HCLK/8
 #endif
+	)
+	: "a4", "a5", "memory" );
 
-	// set mepc to be main as the root app.
-asm volatile(
-"	csrw mepc, %[main]\n"
-"	mret\n" : : [main]"r"(main) );
+	// Continue in main: mret jumps to mepc and applies MPP and MPIE from mstatus.
+	asm volatile( "\n\
+	la a5, %[main]\n\
+	csrw mepc, a5\n\
+	mret\n"
+	: : [main]"i"(main)
+	: "a5", "memory" );
 }
 
 #elif defined(CH32V10x) || defined(CH32V20x) || defined(CH32V30x) || defined(CH32L103) ||  defined(CH5xx)
