@@ -45,6 +45,8 @@ void RVHandleUnsolicitedGDBBreakRequest( void * dev );
 void RVHandleKillRequest( void * dev );
 int RVErase( void * dev, uint32_t memaddy, uint32_t length );
 int RVWriteFlash( void * dev, uint32_t memaddy, uint32_t length, uint8_t * payload );
+// Write the memory map as XML text to buffer. Returns its length, negative number if fault.
+int RVGetMemoryMap( void * dev, char * buffer, int size );
 
 #ifdef MICROGDBSTUB_SOCKETS
 int MicroGDBPollServer( void * dev );
@@ -304,11 +306,29 @@ void HandleGDBPacket( void * dev, char * data, int len )
 		}
 		else if( StringMatch( data, "Xfer:memory-map" ) )
 		{
-			int mslen = strlen( MICROGDBSTUB_MEMORY_MAP ) + 32;
-			char map[mslen];
-			struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)dev)->internal);
-			snprintf( map, mslen, MICROGDBSTUB_MEMORY_MAP, iss->flash_size, iss->sector_size, iss->ram_size );
-			SendReplyFull( map );
+			// Xfer:memory-map:read::<offset>,<length>
+			char map[4096];
+			int maplen = RVGetMemoryMap( dev, map + 1, sizeof( map ) - 1 );
+			uint32_t offset = 0;
+			uint32_t length = 0;
+			if( maplen < 0 ) goto err;
+			data += strlen( "Xfer:memory-map" );
+			if( !StringMatch( data, ":read::" ) ) goto err;
+			data += strlen( ":read::" );
+			if( ReadHex( &data, -1, &offset ) < 0 ) goto err;
+			if( *(data++) != ',' ) goto err;
+			if( ReadHex( &data, -1, &length ) < 0 ) goto err;
+			if( offset > maplen ) offset = maplen;
+			// The first character tells if there is more to read (m) or not (l).
+			char * reply = map + offset;
+			if( length < maplen - offset )
+			{
+				reply[0] = 'm';
+				reply[length + 1] = 0;
+			}
+			else
+				reply[0] = 'l';
+			SendReplyFull( reply );
 		}
 		else if( StringMatch( data, "Xfer:threads" ) )
 		{

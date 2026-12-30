@@ -16,23 +16,6 @@
 #define MICROGDBSTUB_SOCKETS
 #define MICROGDBSTUB_PORT 3333
 
-const char* MICROGDBSTUB_MEMORY_MAP = "l<?xml version=\"1.0\"?>"
-"<!DOCTYPE memory-map PUBLIC \"+//IDN gnu.org//DTD GDB Memory Map V1.0//EN\" \"http://sourceware.org/gdb/gdb-memory-map.dtd\">"
-"<memory-map>"
-"  <memory type=\"flash\" start=\"0x00000000\" length=\"0x%x\">"
-"    <property name=\"blocksize\">%d</property>"
-"  </memory>"
-"  <memory type=\"ram\" start=\"0x20000000\" length=\"0x%x\">"
-"    <property name=\"blocksize\">1</property>"
-"  </memory>"
-"  <memory type=\"ram\" start=\"0x40000000\" length=\"0x10000000\">"
-"    <property name=\"blocksize\">4</property>"
-"  </memory>"
-"  <memory type=\"ram\" start=\"0xe0000000\" length=\"0x10000000\">"
-"    <property name=\"blocksize\">4</property>"
-"  </memory>"
-"</memory-map>";
-
 #include "microgdbstub.h"
 
 void SendReplyFull( const char * replyMessage );
@@ -56,6 +39,118 @@ int IsGDBServerInShadowHaltState( void * dev ) { return !shadow_running_state; }
 
 static int InternalClearFlashOfSoftwareBreakpoint( void * dev, int i );
 static int InternalWriteBreakpointIntoAddress( void * v, int i );
+
+#define MAX_MEMORY_REGIONS 8
+
+struct MemoryRegion
+{
+	const char * type; // As in the memory map of gdb: "flash", "rom" or "ram"
+	uint32_t start;
+	uint32_t length;
+};
+
+static const struct RiscVChip_s * InternalGetChip( void * dev )
+{
+	struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)dev)->internal);
+	if( iss->target_chip == NULL && MCF.DetermineChipType ) MCF.DetermineChipType( dev );
+	return iss->target_chip;
+}
+
+// CH32 chips show the flash at 0x00000000, too. The flash controller needs the real address.
+static uint32_t InternalRealFlashAddress( void * dev, uint32_t address )
+{
+	const struct RiscVChip_s * chip = InternalGetChip( dev );
+	if( chip && chip->protocol == PROTOCOL_DEFAULT && ( address & 0xff000000 ) == 0 )
+		address |= chip->flash_offset;
+	return address;
+}
+
+static int InternalAddRegion( struct MemoryRegion * regions, int count, const char * type, uint32_t start, uint32_t length )
+{
+	if( length == 0 ) return count;
+	regions[count].type = type;
+	regions[count].start = start;
+	regions[count].length = length;
+	return count + 1;
+}
+
+// regions must have space for MAX_MEMORY_REGIONS entries. Returns the number of regions, 0 if the chip is unknown.
+static int InternalGetMemoryRegions( void * dev, struct MemoryRegion * regions )
+{
+	struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)dev)->internal);
+	const struct RiscVChip_s * chip = InternalGetChip( dev );
+	int n = 0;
+
+	if( !chip ) return 0;
+
+	// The size from the chip info only covers the part of the flash that runs without wait states on some
+	// chips (V20x, V30x), the size in the chip table is the whole flash.
+	n = InternalAddRegion( regions, n, "flash", chip->flash_offset, chip->flash_size );
+
+	if( chip->flash_offset != 0 )
+	{
+		// Alias of the flash, programs can be linked to this address, too.
+		n = InternalAddRegion( regions, n, "flash", 0x00000000, iss->flash_size );
+		// System memory: boot area, chip info (ID, flash size) and option bytes.
+		n = InternalAddRegion( regions, n, "rom", chip->bootloader_offset,
+			chip->options_offset + chip->options_size - chip->bootloader_offset );
+	}
+	else
+	{
+		n = InternalAddRegion( regions, n, "rom", chip->eeprom_offset, chip->eeprom_size );
+		n = InternalAddRegion( regions, n, "rom", chip->bootloader_offset, chip->bootloader_size );
+		n = InternalAddRegion( regions, n, "rom", chip->options_offset, chip->options_size );
+	}
+
+	n = InternalAddRegion( regions, n, "ram", iss->ram_base, iss->ram_size );
+	n = InternalAddRegion( regions, n, "ram", 0x40000000, 0x20000000 ); // Peripherals
+	n = InternalAddRegion( regions, n, "ram", 0xe0000000, 0x10000000 ); // Core peripherals
+	return n;
+}
+
+int RVGetMemoryMap( void * dev, char * buffer, int size )
+{
+	struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)dev)->internal);
+	struct MemoryRegion regions[MAX_MEMORY_REGIONS];
+	int count = InternalGetMemoryRegions( dev, regions );
+	int i;
+
+	if( count == 0 )
+	{
+		fprintf( stderr, "Error: No memory map, the chip is unknown\n" );
+		return -1;
+	}
+
+	int len = snprintf( buffer, size, "<?xml version=\"1.0\"?>"
+		"<!DOCTYPE memory-map PUBLIC \"+//IDN gnu.org//DTD GDB Memory Map V1.0//EN\" \"http://sourceware.org/gdb/gdb-memory-map.dtd\">"
+		"<memory-map>" );
+	for( i = 0; i < count && len < size; i++ )
+	{
+		len += snprintf( buffer + len, size - len, "<memory type=\"%s\" start=\"0x%08x\" length=\"0x%x\">",
+			regions[i].type, regions[i].start, regions[i].length );
+		if( len < size && strcmp( regions[i].type, "flash" ) == 0 )
+			len += snprintf( buffer + len, size - len, "<property name=\"blocksize\">0x%x</property>", iss->sector_size );
+		if( len < size )
+			len += snprintf( buffer + len, size - len, "</memory>" );
+	}
+	if( len < size )
+		len += snprintf( buffer + len, size - len, "</memory-map>" );
+
+	return ( len < size ) ? len : -1;
+}
+
+static int InternalIsReadOnly( void * dev, uint32_t address )
+{
+	struct MemoryRegion regions[MAX_MEMORY_REGIONS];
+	int count = InternalGetMemoryRegions( dev, regions );
+	int i;
+	for( i = 0; i < count; i++ )
+	{
+		if( address - regions[i].start < regions[i].length )
+			return strcmp( regions[i].type, "rom" ) == 0;
+	}
+	return 0;
+}
 
 
 void RVCommandPrologue( void * dev )
@@ -422,6 +517,11 @@ int RVHandleBreakpoint( void * dev, int set, uint32_t address )
 		}
 		if( set )
 		{
+			if( InternalIsReadOnly( dev, address ) )
+			{
+				fprintf( stderr, "Error: No breakpoint possible at %08x, the memory is read-only\n", address );
+				return -6;
+			}
 			i = first_free;
 			uint32_t readval_at_addy;
 			int r = MCF.ReadBinaryBlob( dev, address, 4, (uint8_t*)&readval_at_addy );
@@ -466,13 +566,7 @@ int RVWriteRAM(void * dev, uint32_t memaddy, uint32_t length, uint8_t * payload 
 
 int RVWriteFlash(void * dev, uint32_t memaddy, uint32_t length, uint8_t * payload )
 {
-	struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)dev)->internal);
-
-	if( iss->target_chip && (iss->target_chip->protocol == PROTOCOL_DEFAULT) && (( memaddy & 0xff000000 ) == 0) )
-	{
-		memaddy |= 0x08000000; // Only applies to CH32 chips
-	}
-	return RVWriteRAM( dev, memaddy, length, payload );
+	return RVWriteRAM( dev, InternalRealFlashAddress( dev, memaddy ), length, payload );
 }
 
 int RVErase( void * dev, uint32_t memaddy, uint32_t length )
@@ -483,7 +577,7 @@ int RVErase( void * dev, uint32_t memaddy, uint32_t length )
 		exit( -6 );
 	}
 
-	int r = MCF.Erase( dev, memaddy, length, 0 ); // 0 = not whole chip.
+	int r = MCF.Erase( dev, InternalRealFlashAddress( dev, memaddy ), length, 0 ); // 0 = not whole chip.
 	return r;
 }
 
