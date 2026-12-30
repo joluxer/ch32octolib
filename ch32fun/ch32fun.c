@@ -1208,10 +1208,11 @@ void handle_reset( void )
 #if !defined(FUNCONF_TINYVECTOR) || !FUNCONF_TINYVECTOR
 	// Interrupt vector table. The table is aligned, the low bits of mtvec select the mode.
 	asm volatile( "\n\
-	la a3, InterruptVector\n\
+	la a3, %[vectorTable]\n\
 	ori a3, a3, %[mtvecMode]\n\
 	csrw mtvec, a3\n"
-	: : [mtvecMode]"i"(
+	: : [vectorTable]"i"(InterruptVector),
+	[mtvecMode]"i"(
 		  ( 1 << 0 )	// MODE0: one table entry per interrupt number
 		| ( 1 << 1 ) )	// MODE1: entries are absolute addresses, not jump instructions
 	: "a3", "memory" );
@@ -1329,10 +1330,11 @@ void handle_reset( void )
 #if !defined(FUNCONF_TINYVECTOR) || !FUNCONF_TINYVECTOR
 	// Interrupt vector table. The table is aligned, the low bits of mtvec select the mode.
 	asm volatile( "\n\
-	la a3, InterruptVector\n\
+	la a3, %[vectorTable]\n\
 	ori a3, a3, %[mtvecMode]\n\
 	csrw mtvec, a3\n"
-	: : [mtvecMode]"i"(
+	: : [vectorTable]"i"(InterruptVector),
+	[mtvecMode]"i"(
 		  ( 1 << 0 )	// MODE0: one table entry per interrupt number
 		| ( 1 << 1 ) )	// MODE1: entries are absolute addresses, not jump instructions
 	: "a3", "memory" );
@@ -1502,10 +1504,11 @@ void handle_reset( void )
 #if !defined(FUNCONF_TINYVECTOR) || !FUNCONF_TINYVECTOR
 	// Interrupt vector table. The table is aligned, the low bits of mtvec select the mode.
 	asm volatile( "\n\
-	la a3, InterruptVector\n\
+	la a3, %[vectorTable]\n\
 	ori a3, a3, %[mtvecMode]\n\
 	csrw mtvec, a3\n"
-	: : [mtvecMode]"i"(
+	: : [vectorTable]"i"(InterruptVector),
+	[mtvecMode]"i"(
 		  ( 1 << 0 )	// MODE0: one table entry per interrupt number
 		| ( 1 << 1 ) )	// MODE1: entries are absolute addresses, not jump instructions
 	: "a3", "memory" );
