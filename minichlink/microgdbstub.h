@@ -225,7 +225,7 @@ void HandleGDBPacket( void * dev, char * data, int len )
 			SendReplyFull( "1" ); //Attached to an existing process.
 		else if( StringMatch( data, "Supported" ) ) // qXfer:threads:
 			SendReplyFull( "PacketSize=f000;hwbreak+;vContSupported+;qXfer:memory-map:read+;read+;QStartNoAckMode+" );
-		else if( StringMatch( data, "C") ) // Get Current Thread ID. (Can't be -1 or 0.  Those are special)
+		else if( StringMatch( data, "C#" ) ) // Get Current Thread ID. (Can't be -1 or 0.  Those are special)
 			SendReplyFull( "QC1" );
 		else if( StringMatch( data, "fThreadInfo" ) )  // Query all active thread IDs (Can't be 0 or 1)
 			SendReplyFull( "m1" );
@@ -472,7 +472,7 @@ void HandleGDBPacket( void * dev, char * data, int len )
 							fprintf( stderr, "Step.\n" );
 							break;
 						default:
-							SendReplyFull( "E 98" );
+							SendReplyFull( "E98" );
 							break;
 					}
 					de++;
@@ -490,7 +490,7 @@ void HandleGDBPacket( void * dev, char * data, int len )
 				}
 				else
 				{
-					SendReplyFull( "E 99" );
+					SendReplyFull( "E99" );
 				}
 			}
 		}
@@ -521,7 +521,7 @@ void HandleGDBPacket( void * dev, char * data, int len )
 			if( RVErase( dev, address_to_erase, length_to_erase ) == 0 )
 				SendReplyFull( "OK" ); 
 			else
-				SendReplyFull( "E 93" );
+				SendReplyFull( "E93" );
 		}
 		else if( StringMatch( data, "FlashWrite" ) ) //vFlashWrite
 		{
@@ -539,12 +539,12 @@ void HandleGDBPacket( void * dev, char * data, int len )
 				SendReplyFull( "OK" ); 
 			}
 			else
-				SendReplyFull( "E 93" );
+				SendReplyFull( "E93" );
 		}
 		else
 		{
 			fprintf( stderr, "Warning: Unknown v command %s\n", data );
-			SendReplyFull( "E 01" );
+			SendReplyFull( "" ); // Not supported.
 		}
 		break;
 	case 'g':
@@ -567,7 +567,7 @@ void HandleGDBPacket( void * dev, char * data, int len )
 		uint32_t regno;
 		// Register Read (Specific Reg)
 		if( ReadHex( &data, 2, &regno ) < 0 )
-			SendReplyFull( "E 10" );
+			SendReplyFull( "E10" );
 		else
 		{
 			char cts[9];
@@ -593,12 +593,12 @@ void HandleGDBPacket( void * dev, char * data, int len )
 			fprintf( stderr, "%02x ", data[i] );
 		}
 		fprintf( stderr, "\n" );
-		goto err;
+		SendReplyFull( "" ); // Not supported.
 		break;
 	}
 	return;
 err:
-	SendReplyFull( "E 00" );
+	SendReplyFull( "E00" );
 }
 
 void MicroGDBStubHandleClientData( void * dev, const uint8_t * rxdata, int len )
