@@ -3582,7 +3582,7 @@ int DetectMemoryArea( void * dev, uint32_t address )
 	}
 	const struct RiscVChip_s * chip = iss->target_chip;
 	if( !iss->debugger ) fprintf( stderr, "Detecting Memory Area\n" );
-	else return 0;
+	else if( chip->protocol != PROTOCOL_CH5xx ) return 0; // Only CH5xx needs the area while debugging.
 
 	if( address < chip->flash_offset)
 	{

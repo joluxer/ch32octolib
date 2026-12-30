@@ -1061,7 +1061,7 @@ int ESPCH5xxErase( void * dev, uint32_t addr, uint32_t len, int type )
 	}
 	else
 	{
-		if( iss->current_area == 0 ) DetectMemoryArea( dev, addr );
+		if( iss->current_area == 0 || iss->debugger ) DetectMemoryArea( dev, addr );
 		area = iss->current_area;
 	}
 
@@ -1272,7 +1272,7 @@ int ESPCH5xxReadBinaryBlob( void * dev, uint32_t address_to_read_from, uint32_t 
 	struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)dev)->internal);
 	int ret = 0;
 	
-	if (!iss->current_area) DetectMemoryArea(dev, address_to_read_from);
+	if (!iss->current_area || iss->debugger) DetectMemoryArea(dev, address_to_read_from);
 	if (!CheckMemoryLocation(dev, 0, address_to_read_from, read_size)) {
 		fprintf(stderr, "Requested location should be within one memory area. Aborting\n");
 		ret = -1;
