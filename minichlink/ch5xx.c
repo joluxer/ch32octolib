@@ -1166,35 +1166,25 @@ int CH5xxWriteBinaryBlob(void * dev, uint32_t address_to_write, uint32_t blob_si
 		if (epad) write_function(dev, (address_to_write + blob_size) - epad, end_pad, sector_size);
 
 	} else if (iss->current_area == RAM_AREA) {
-		new_blob_size = blob_size - (sector_size - spad) - epad;
-		int ssize = 0;
-		if (spad) {
-			ssize = (sector_size - spad);
-			for (int i = 0; i < ssize; i++) {
-				ret = MCF.WriteByte(dev, address_to_write+i, *((uint8_t*)(blob+i)));
-				if (ret) {
-					fprintf(stderr, "Error on WriteByte while writing to RAM.\n");
-					goto end;
-				}
-			}
-		}
-		if (new_blob_size >= 4) {
-			for (int i = 0; i < new_blob_size; i += 4) {
-				ret = MCF.WriteWord(dev, address_to_write+ssize+i, *((uint32_t*)(blob+ssize+i)));
+		uint32_t pos = 0;
+		while (pos < blob_size) {
+			// Single bytes up to a word boundary and for the rest, words in between.
+			if (((address_to_write + pos) & 3) == 0 && blob_size - pos >= 4) {
+				uint32_t word;
+				memcpy(&word, blob + pos, 4);
+				ret = MCF.WriteWord(dev, address_to_write + pos, word);
 				if (ret) {
 					fprintf(stderr, "Error on WriteWord while writing to RAM.\n");
 					goto end;
 				}
-			}
-		}
-		if (epad) {
-			uint32_t epad_address = address_to_write + blob_size - epad;
-			for (int i = 0; i < spad; i++) {
-				ret = MCF.WriteByte(dev, epad_address + i, *((uint8_t*)(blob + (blob_size - epad) + i)));
+				pos += 4;
+			} else {
+				ret = MCF.WriteByte(dev, address_to_write + pos, blob[pos]);
 				if (ret) {
 					fprintf(stderr, "Error on WriteByte while writing to RAM.\n");
 					goto end;
 				}
+				pos++;
 			}
 		}
 	} else {
