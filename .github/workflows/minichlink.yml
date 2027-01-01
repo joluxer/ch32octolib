@@ -18,6 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Checksums of the sources. The first line is the version that minichlink prints.
+      - name: Generate the version file
+        run: |
+          cd minichlink
+          make hash SHASUM=shasum
+          cat version
+
       # ----------------------
       # Linux + Windows build
       # ----------------------
@@ -48,7 +55,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           cd minichlink
-          tar czf minichlink-linux.tar.gz minichlink minichlink.so 99-minichlink.rules
+          tar czf minichlink-linux.tar.gz minichlink minichlink.so 99-minichlink.rules version
 
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
@@ -63,6 +70,7 @@ jobs:
           path: |
             minichlink/minichlink.exe
             minichlink/libusb-1.0.dll
+            minichlink/version
 
       # ----------------------
       # macOS build
@@ -133,6 +141,7 @@ jobs:
           # ARM64
           cp dist/arm64/minichlink tmp/arm64/
           cp dist/arm64/minichlink.so tmp/arm64/
+          cp minichlink/version tmp/arm64/
           cd tmp/arm64
           tar czf ../../minichlink-macos-arm64.tar.gz *
           cd ../..
@@ -140,6 +149,7 @@ jobs:
           # x86_64
           cp dist/x86_64/minichlink tmp/x86_64/
           cp dist/x86_64/minichlink.so tmp/x86_64/
+          cp minichlink/version tmp/x86_64/
           cd tmp/x86_64
           tar czf ../../minichlink-macos-x86_64.tar.gz *
           cd ../..
@@ -162,6 +172,7 @@ jobs:
           mkdir -p tmp/universal
           lipo -create dist/arm64/minichlink dist/x86_64/minichlink -output tmp/universal/minichlink
           lipo -create dist/arm64/minichlink.so dist/x86_64/minichlink.so -output tmp/universal/minichlink.so
+          cp minichlink/version tmp/universal/
           cd tmp/universal
           tar czf ../../minichlink-macos-universal.tar.gz *
           cd ../..

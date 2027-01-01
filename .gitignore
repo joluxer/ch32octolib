@@ -9,6 +9,7 @@
 minichlink/minichlink
 minichlink/minichlink.so
 minichlink/minichlink.exe
+minichlink/version
 compile_commands.json
 .cache
 ch32fun/generated_*.ld
