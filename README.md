@@ -112,6 +112,21 @@ maintenance flush register-cache
 load
 ```
 
+The end of a debug session:
+
+| In gdb | Program on the chip | gdbserver |
+|---|---|---|
+| `detach` | continues | waits for the next session |
+| `disconnect`, `quit`, gdb crashes | continues | waits for the next session |
+| `kill` | starts again after a reset | waits for the next session |
+| `monitor shutdown` | continues | ends |
+
+CTRL-C in the terminal of minichlink ends the gdbserver like `monitor shutdown`. The breakpoints are removed from the flash in all cases.
+
+If you connected with `target extended-remote`, gdb stays connected after `detach` and `kill`. Use `attach 1` to go back to the program without a reset. With `target remote`, gdb closes the connection, and you connect again.
+
+`minichlink -G` (or `--gdb-keep`) stays ready for further sessions. `minichlink -g` (or `--gdb-once`) ends when gdb closes the connection, this is useful in scripts. Its exit code is 0 after a session, and not 0 if the gdbserver could not start.
+
 The boot area and the option bytes are read-only for gdb. Use `minichlink -w` to write them.
 
 CH32H41x: do not use `load` and breakpoints in the flash yet. minichlink can only erase the whole flash of this chip, so both destroy the program. `minichlink -w` works for a single image. Erasing by page is an open task, help and test reports from owners of this chip are welcome.
