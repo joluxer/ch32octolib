@@ -277,6 +277,25 @@ int main( int argc, char ** argv )
 			return -1;
 		}
 		
+		// Long options are other names for the letters.
+		if( argchar[1] == '-' )
+		{
+			static const struct { const char * name; char * letter; } long_options[] = {
+				{ "--gdb-keep", "-G" },
+				{ "--gdb-once", "-g" },
+			};
+			const int nr_long_options = sizeof( long_options ) / sizeof( long_options[0] );
+			int opt;
+			for( opt = 0; opt < nr_long_options; opt++ )
+				if( strcmp( argchar, long_options[opt].name ) == 0 ) break;
+			if( opt == nr_long_options )
+			{
+				fprintf( stderr, "Error: Unknown command %s\n", argchar );
+				goto help;
+			}
+			argchar = long_options[opt].letter;
+		}
+
 keep_going:
 		switch( argchar[1] )
 		{
@@ -466,23 +485,25 @@ keep_going:
 				MCF.SetSplit(dev, split);
 				break;
 			}
+			case 'g':
 			case 'G':
 			case 'T':
 			{
+				const int is_gdbserver = argchar[1] != 'T';
 				if( !MCF.PollTerminal )
 					goto unimplemented;
 
-				if( argchar[1] == 'G' && SetupGDBServer( dev ) )
+				if( is_gdbserver && SetupGDBServer( dev ) )
 				{
 					fprintf( stderr, "Error: can't start GDB server\n" );
 					return -1;
 				}
-				if( argchar[1] == 'G' )
+				if( is_gdbserver )
 				{
 					iss->debugger = 1;
 					fprintf( stderr, "GDBServer Running\n" );
 				}
-				else if( argchar[1] == 'T' )
+				else
 				{
 					// In case we aren't running already.
 					if( iss->target_chip_type == CHIP_CH57x || iss->target_chip_type == CHIP_CH58x || iss->target_chip_type == CHIP_CH32V10x || iss->init_skip ) MCF.HaltMode( dev, HALT_MODE_RESUME );
@@ -530,7 +551,7 @@ keep_going:
 #endif
 #endif
 				int gdbstatus = 0;
-				if( argchar[1] == 'G' )
+				if( is_gdbserver )
 				{
 					signal( SIGINT, StopGDBServer );
 					signal( SIGTERM, StopGDBServer );
@@ -706,9 +727,11 @@ keep_going:
 						}
 					}
 
-					if( argchar[1] == 'G' )
+					if( is_gdbserver )
 					{
 						gdbstatus = PollGDBServer( dev );
+						// The server already waits for the next connection.
+						if( gdbstatus == MICROGDB_POLL_CLOSED && argchar[1] == 'G' ) gdbstatus = 0;
 						if( gdbstatus || gdbserver_stop ) break;
 					}
 
@@ -1133,7 +1156,8 @@ help:
 	fprintf( stderr, " -s [debug register] [value]\n" );
 	fprintf( stderr, " -m [debug register]\n" );
 	fprintf( stderr, " -T Terminal Only (must be last arg)\n" );
-	fprintf( stderr, " -G Terminal + GDB (must be last arg)\n" );
+	fprintf( stderr, " -G, --gdb-keep Terminal + GDB, until CTRL-C or 'monitor shutdown' (must be last arg)\n" );
+	fprintf( stderr, " -g, --gdb-once Terminal + GDB, until gdb closes the connection (must be last arg)\n" );
 	fprintf( stderr, " -P Enable Read Protection\n" );
 	fprintf( stderr, " -p Disable Read Protection\n" );
 	fprintf( stderr, " -N Enable Debug Module\n" );

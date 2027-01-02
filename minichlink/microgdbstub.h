@@ -53,6 +53,7 @@ int RVGetMemoryMap( void * dev, char * buffer, int size );
 
 // Results of MicroGDBPollServer, besides 0 and negative numbers for faults.
 #define MICROGDB_POLL_SHUTDOWN 1 // The user asked the server to end.
+#define MICROGDB_POLL_CLOSED   2 // The connection to gdb has ended, the server waits for the next one.
 
 #ifdef MICROGDBSTUB_SOCKETS
 int MicroGDBPollServer( void * dev );
@@ -810,14 +811,14 @@ static int GDBListen( void * dev )
 	return 0;
 }
 
-// Returns 0, or -1 if the server can't listen for the next connection.
+// Returns MICROGDB_POLL_CLOSED, or -1 if the server can't listen for the next connection.
 static int MicroGDBCloseConnection( void * dev )
 {
 	MicroGDBStubHandleDisconnect( dev );
 	closesocket( serverSocket );
 	serverSocket = 0;
 	listenMode = 1;
-	return GDBListen( dev );
+	return GDBListen( dev ) ? -1 : MICROGDB_POLL_CLOSED;
 }
 
 int MicroGDBPollServer( void * dev )

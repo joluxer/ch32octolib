@@ -41,7 +41,8 @@ Usage: minichlink [args]
  -s [debug register] [value]
  -m [debug register]
  -T Terminal Only (must be last arg)
- -G Terminal + GDB (must be last arg)
+ -G, --gdb-keep Terminal + GDB, until CTRL-C or 'monitor shutdown' (must be last arg)
+ -g, --gdb-once Terminal + GDB, until gdb closes the connection (must be last arg)
  -P Enable Read Protection
  -p Disable Read Protection
  -N Enable Debug Module
