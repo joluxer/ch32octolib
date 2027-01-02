@@ -112,26 +112,57 @@ maintenance flush register-cache
 load
 ```
 
-To debug a program that is already running, without a reset, start the gdbserver with `-e` as the first command:
+#### Start the gdbserver
+
+| Command | Program on the chip |
+|---|---|
+| `minichlink -e -G` | keeps running until gdb connects, no reset |
+| `minichlink -A -G` | is halted where it is, no reset |
+| `minichlink -aG` | is reset and halted at its start |
+
+`-e` and `-A` must be the first command. Without them, minichlink resets the chip when it starts.
+
+#### Connect gdb to the program
+
+What to enter depends only on the state of your gdb. It makes no difference whether the gdbserver has just been started or has already served other sessions.
+
+| State of gdb | Command |
+|---|---|
+| just started, or after `disconnect` | `target extended-remote :3333` |
+| after `detach` or `kill` | `attach 1` |
+
+`target extended-remote` connects to the gdbserver and attaches to the program in one step. The program is halted where it is, without a reset. A script that starts a new gdb for every session only needs this command.
+
+`detach` and `kill` leave gdb connected to the gdbserver, but without a program. `attach 1` gets it back. After `disconnect` there is no connection, `attach 1` does not reach the gdbserver then.
+
+Do not use `target extended-remote` or `attach 1` while gdb is still attached. gdb offers to kill the program, which resets the chip, and in batch mode it does not wait for an answer. Use `detach` before.
+
+This command for your gdb script attaches only if it is necessary:
 
 ```
-minichlink -e -G
+define dock
+  if $_thread == 0
+    attach 1
+  end
+end
+
+target extended-remote :3333
+dock
 ```
 
-The program runs until gdb connects, `target extended-remote :3333` or `target remote :3333` then halts it where it is. With `-A` instead of `-e`, it is halted as soon as minichlink starts. Without one of them, minichlink resets the chip when it starts. Do not enter `attach 1` after connecting: gdb is already attached, and offers to kill the program, which resets the chip.
+With `target remote` instead of `target extended-remote`, `detach` and `kill` also close the connection. Connect again with `target remote :3333`, `attach 1` is not available.
 
-The end of a debug session:
+#### End a debug session
 
-| In gdb | Program on the chip | gdbserver |
-|---|---|---|
-| `detach` | continues | waits for the next session |
-| `disconnect`, `quit`, gdb crashes | continues | waits for the next session |
-| `kill` | starts again after a reset | waits for the next session |
-| `monitor shutdown` | continues | ends |
+| In gdb | Program on the chip | gdbserver | gdb (`extended-remote`) |
+|---|---|---|---|
+| `detach` | continues | waits for the next session | stays connected |
+| `kill` | starts again after a reset | waits for the next session | stays connected |
+| `disconnect` | continues | waits for the next session | is not connected |
+| `quit`, gdb crashes | continues | waits for the next session | ends |
+| `monitor shutdown` | continues | ends | loses the connection |
 
 CTRL-C in the terminal of minichlink ends the gdbserver like `monitor shutdown`. The breakpoints are removed from the flash in all cases.
-
-If you connected with `target extended-remote`, gdb stays connected after `detach` and `kill`. Use `attach 1` to go back to the program without a reset. With `target remote`, gdb closes the connection, and you connect again.
 
 `minichlink -G` (or `--gdb-keep`) stays ready for further sessions. `minichlink -g` (or `--gdb-once`) ends when gdb closes the connection, this is useful in scripts. Its exit code is 0 after a session, and not 0 if the gdbserver could not start.
 
