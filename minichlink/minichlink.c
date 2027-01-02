@@ -8,9 +8,11 @@
 #include <string.h>
 #include <stdlib.h>
 #include <getopt.h>
+#include <signal.h>
 #include "cmdserver.h"
 #include "terminalhelp.h"
 #include "minichlink.h"
+#include "microgdbstub.h"
 #include "../ch32fun/ch32fun.h"
 #include "chips.h"
 #include "ch5xx.h"
@@ -134,6 +136,15 @@ void * MiniCHLinkInitAsDLL( struct MiniChlinkFunctions ** MCFO, const init_hints
 }
 
 #if !defined( MINICHLINK_AS_LIBRARY ) && !defined( MINICHLINK_IMPORT )
+static volatile sig_atomic_t gdbserver_stop = 0;
+
+static void StopGDBServer( int signo )
+{
+	// The main loop ends the session. If it hangs, the next signal ends the process.
+	gdbserver_stop = 1;
+	signal( signo, SIG_DFL );
+}
+
 int main( int argc, char ** argv )
 {
 	int i;
@@ -518,6 +529,16 @@ keep_going:
 				}
 #endif
 #endif
+				int gdbstatus = 0;
+				if( argchar[1] == 'G' )
+				{
+					signal( SIGINT, StopGDBServer );
+					signal( SIGTERM, StopGDBServer );
+#ifdef SIGHUP
+					signal( SIGHUP, StopGDBServer );
+#endif
+				}
+
 				uint32_t appendword = 0;
 				do
 				{
@@ -687,7 +708,8 @@ keep_going:
 
 					if( argchar[1] == 'G' )
 					{
-						PollGDBServer( dev );
+						gdbstatus = PollGDBServer( dev );
+						if( gdbstatus || gdbserver_stop ) break;
 					}
 
 					if(1 == CMDPollServer( dev ))
@@ -697,10 +719,14 @@ keep_going:
 
 				} while( 1 );
 
-				// Currently unreachable - consider reachable-ing
-				if( argchar[1] == 'G' )
-					ExitGDBServer( dev );
-				break;
+				// Only the gdbserver gets here, the terminal runs until the process ends.
+				fprintf( stderr, "\nGDBServer Closing\n" );
+				ExitGDBServer( dev );
+				if( MCF.FlushLLCommands )
+					MCF.FlushLLCommands( dev );
+				if( MCF.Exit )
+					MCF.Exit( dev );
+				return ( gdbstatus < 0 ) ? -1 : 0;
 			}
 			case 's':
 			{

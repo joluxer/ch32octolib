@@ -51,6 +51,9 @@ int RVFlashDone( void * dev );
 // Write the memory map as XML text to buffer. Returns its length, negative number if fault.
 int RVGetMemoryMap( void * dev, char * buffer, int size );
 
+// Results of MicroGDBPollServer, besides 0 and negative numbers for faults.
+#define MICROGDB_POLL_SHUTDOWN 1 // The user asked the server to end.
+
 #ifdef MICROGDBSTUB_SOCKETS
 int MicroGDBPollServer( void * dev );
 int MicroGDBStubStartup( void * dev );
@@ -107,6 +110,7 @@ int gdbbufferplace = 0;
 int gdbbufferstate = 0;
 int gdbrunningcsum = 0;
 int gdbqnoackmode = 0;
+static int shutdownRequested = 0;
 
 static inline char ToHEXNibble( int i )
 {
@@ -288,12 +292,16 @@ void HandleGDBPacket( void * dev, char * data, int len )
 					// just resume
 					RVCommandResetPart( dev, HALT_MODE_RESUME);
 					SendReplyFull( "+" );
+				} else if(StringMatch(cmd, "shutdown")) {
+					shutdownRequested = 1;
+					SendReplyFull( "+" );
 				} else if(StringMatch(cmd, "help")) {
 					static const char helptext[] = 
 						"minichlink GDB monitor help:\n"
 						"- halt: Halt execution\n"
 						"- resume: Resume execution\n"
-						"- reset [halt, run]: Reset and optionally halt or run\n";
+						"- reset [halt, run]: Reset and optionally halt or run\n"
+						"- shutdown: Let the program run and end minichlink\n";
 					MakeGDBPrintText(helptext);
 					SendReplyFull( "+" );
 				}
@@ -877,6 +885,8 @@ int MicroGDBPollServer( void * dev )
 		}
 	}
 
+	if( shutdownRequested ) return MICROGDB_POLL_SHUTDOWN;
+
 	if( listenMode == 2 )
 	{
 		RVNetPoll( dev );
@@ -887,11 +897,17 @@ int MicroGDBPollServer( void * dev )
 
 void MicroGDBExitServer( void * dev )
 {
-	shutdown( serverSocket, SHUT_RDWR );
 	if( listenMode == 2 )
 	{
 		MicroGDBStubHandleDisconnect( dev );
 	}
+	if( serverSocket )
+	{
+		shutdown( serverSocket, SHUT_RDWR );
+		closesocket( serverSocket );
+	}
+	serverSocket = 0;
+	listenMode = 0;
 }
 
 
