@@ -592,7 +592,7 @@ keep_going:
 #if TERMINAL_INPUT_BUFFER
 						if ( nice_terminal > 0 ) 
 						{
-							if( IsKBHit() && to_send == 0 )
+							if( IsKBHit() > 0 && to_send == 0 )
 							{
 								uint8_t c = ReadKBByte();
 								if ( c == 8 || c == 127 )
@@ -638,7 +638,7 @@ keep_going:
 								int i;
 								for( i = 0; i < 3; i++ )
 								{
-									if( !IsKBHit() ) break;
+									if( IsKBHit() <= 0 ) break; // Nothing entered, or end of file.
 									appendword |= ReadKBByte() << (i*8+8);
 								}
 								appendword |= i+4; // Will go into DATA0.
@@ -650,7 +650,7 @@ keep_going:
 							int i;
 							for( i = 0; i < 3; i++ )
 							{
-								if( !IsKBHit() ) break;
+								if( IsKBHit() <= 0 ) break; // Nothing entered, or end of file.
 								appendword |= ReadKBByte() << (i*8+8);
 							}
 

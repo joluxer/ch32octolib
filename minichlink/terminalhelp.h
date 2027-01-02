@@ -172,7 +172,7 @@ static int ReadKBByte()
 static int IsKBHit()
 {
 	if( is_eofd ) return -1;
-	int byteswaiting;
+	int byteswaiting = 0; // ioctl does not set it if stdin is not a terminal or a pipe, e.g. /dev/null.
 	ioctl(0, FIONREAD, &byteswaiting);
 	if( !byteswaiting && write( fileno(stdin), 0, 0 ) != 0 ) { is_eofd = 1; return -1; } // Is end-of-file for 
 	return !!byteswaiting;
