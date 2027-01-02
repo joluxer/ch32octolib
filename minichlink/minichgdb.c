@@ -596,6 +596,12 @@ int RVWriteRAM(void * dev, uint32_t memaddy, uint32_t length, uint8_t * payload 
 		exit( -6 );
 	}
 
+	if( !InternalGetChip( dev ) )
+	{
+		fprintf( stderr, "Error: Can't write to %08x, the chip is unknown\n", memaddy );
+		return -1;
+	}
+
 	int r = MCF.WriteBinaryBlob( dev, memaddy, length, payload );
 
 	return r;
@@ -612,6 +618,12 @@ int RVErase( void * dev, uint32_t memaddy, uint32_t length )
 	{
 		fprintf( stderr, "Error: Can't alter halt mode with this programmer.\n" );
 		exit( -6 );
+	}
+
+	if( !InternalGetChip( dev ) )
+	{
+		fprintf( stderr, "Error: Can't erase %08x, the chip is unknown\n", memaddy );
+		return -1;
 	}
 
 	memaddy = InternalRealFlashAddress( dev, memaddy );
