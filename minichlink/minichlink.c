@@ -244,6 +244,19 @@ int main( int argc, char ** argv )
 		(argc > first && argv[first][0] == '-' && argv[first][1] == 'f' ) |
 		(argc > first && argv[first][0] == '-' && argv[first][1] == 'X' );
 
+	// Halt and resume without a reset.
+	const int attach = argc > first && argv[first][0] == '-' && ( argv[first][1] == 'A' || argv[first][1] == 'e' );
+
+	if( attach && MCF.AttachInterface )
+	{
+		if( MCF.AttachInterface( dev ) < 0 )
+		{
+			fprintf( stderr, "Could not communicate with chip.\n" );
+			return -33;
+		}
+		fprintf( stderr, "Interface attached\n" );
+	}
+
 	if( !skip_startup && MCF.SetupInterface )
 	{
 		if( MCF.SetupInterface( dev ) < 0 )

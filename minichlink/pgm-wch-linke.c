@@ -601,6 +601,41 @@ retry_ID:
 	return 0;
 }
 
+// The DMI registers can only be accessed after the programmer has connected to the chip.
+static int LEAttachInterface( void * d )
+{
+	libusb_device_handle * dev = ((struct LinkEProgrammerStruct*)d)->devh;
+	struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)d)->internal);
+	uint8_t rbuff[1024];
+	int transferred = 0;
+	int tries;
+	int r;
+
+	// Stop the programmer and clear its state.
+	wch_link_command( dev, "\x81\x0d\x01\xff", 4, 0, 0, 0 );
+	wch_link_command( dev, "\x81\x0d\x01\x01", 4, 0, 0, 0 );
+	wch_link_command( dev, "\x81\x0c\x02\x01\x02", 5, 0, 0, 0 ); // Interface speed "normal" until the chip is known.
+
+	for( tries = 0; tries < 5; tries++ )
+	{
+		wch_link_command( dev, "\x81\x0d\x01\x02", 4, &transferred, rbuff, sizeof( rbuff ) ); // Connect to the chip.
+		if( transferred != 4 && !( rbuff[0] == 0x81 && rbuff[1] == 0x55 && rbuff[2] == 0x01 ) ) break;
+		MCF.DelayUS( iss, 5000 );
+	}
+	if( tries == 5 )
+	{
+		fprintf( stderr, "link error, nothing connected to linker\n" );
+		return -1;
+	}
+
+	r = MCF.DetermineChipType( d );
+	if( r ) return -1;
+
+	char cmd_buf[5] = { 0x81, 0x0c, 0x02, iss->target_chip_type, iss->target_chip->interface_speed };
+	wch_link_command( dev, cmd_buf, 5, 0, 0, 0 ); // Set interface clock to suitable speed
+	return 0;
+}
+
 static int LEControl3v3( void * d, int bOn )
 {
 	libusb_device_handle * dev = ((struct LinkEProgrammerStruct*)d)->devh;
@@ -710,6 +745,7 @@ void * TryInit_WCHLinkE(const init_hints_t * hints)
 
 	MCF.ResetInterface = LEResetInterface;
 	MCF.SetupInterface = LESetupInterface;
+	MCF.AttachInterface = LEAttachInterface;
 	MCF.Control3v3 = LEControl3v3;
 	MCF.Control5v = LEControl5v;
 	//MCF.Unbrick = LEUnbrick; // 

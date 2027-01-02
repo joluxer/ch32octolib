@@ -85,6 +85,9 @@ struct MiniChlinkFunctions
 	int (*SetClock)( void * dev, uint32_t clock );
 	int (*EnableDebug)( void * dev, uint8_t disable );
 	int (*ResetInterface)( void * dev );
+
+	// Like SetupInterface, but does not reset the chip. The chip is halted afterwards.
+	int (*AttachInterface)( void * dev );
 };
 
 /** If you are writing a driver, the minimal number of functions you can implement are:
