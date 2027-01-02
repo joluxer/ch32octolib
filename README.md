@@ -112,6 +112,14 @@ maintenance flush register-cache
 load
 ```
 
+To debug a program that is already running, without a reset, start the gdbserver with `-e` as the first command:
+
+```
+minichlink -e -G
+```
+
+The program runs until gdb connects, `target extended-remote :3333` or `target remote :3333` then halts it where it is. With `-A` instead of `-e`, it is halted as soon as minichlink starts. Without one of them, minichlink resets the chip when it starts. Do not enter `attach 1` after connecting: gdb is already attached, and offers to kill the program, which resets the chip.
+
 The end of a debug session:
 
 | In gdb | Program on the chip | gdbserver |
