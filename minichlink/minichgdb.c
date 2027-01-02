@@ -182,11 +182,22 @@ void RVCommandEpilogue( void * dev )
 
 void RVCommandResetPart( void * dev , int mode)
 {
+	const int halt = mode == HALT_MODE_HALT_AND_RESET || mode == HALT_MODE_HALT_BUT_NO_RESET;
+	// While gdb works with the halted chip, the registers of the program are only in the backup.
+	const int registers_saved = session_active && !shadow_running_state;
+
+	if( mode == HALT_MODE_RESUME && registers_saved )
+		RVCommandEpilogue( dev );
+
 	MCF.HaltMode( dev, mode );
+
+	// The registers can only be accessed while the CPU is halted.
+	if( !halt ) return;
+
 	// A reset clears ebreakm in DCSR. Without it, ebreak raises an exception instead of halting the CPU.
-	if( mode == HALT_MODE_HALT_AND_RESET || mode == HALT_MODE_HALT_BUT_NO_RESET )
-		MCF.SetEnableBreakpoints( dev, 1, 0 );
-	RVCommandPrologue( dev );
+	MCF.SetEnableBreakpoints( dev, 1, 0 );
+	if( mode == HALT_MODE_HALT_AND_RESET || !registers_saved )
+		RVCommandPrologue( dev );
 }
 
 // The number of CPU registers is only known for an identified chip. Without the setup of the interface, which
