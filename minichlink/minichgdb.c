@@ -685,6 +685,11 @@ int SetupGDBServer( void * dev )
 	return MicroGDBStubStartup( dev );
 }
 
+void RVHandleAttach( void * dev )
+{
+	if( !session_active ) RVNetConnect( dev );
+}
+
 void RVHandleKillRequest( void * dev )
 {
 	InternalEndSession( dev, HALT_MODE_REBOOT );

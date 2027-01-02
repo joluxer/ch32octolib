@@ -40,6 +40,7 @@ int RVHandleBreakpoint( void * dev, int set, uint32_t address );
 int RVWriteRAM(void * dev, uint32_t memaddy, uint32_t length, uint8_t * payload );
 void RVCommandResetPart( void * dev, int mode );
 void RVHandleDisconnect( void * dev );
+void RVHandleAttach( void * dev );
 void RVHandleGDBBreakRequest( void * dev );
 void RVHandleUnsolicitedGDBBreakRequest( void * dev );
 void RVHandleKillRequest( void * dev );
@@ -526,6 +527,12 @@ void HandleGDBPacket( void * dev, char * data, int len )
 				SendReplyFull( "OK" );
 			else
 				SendReplyFull( "E93" );
+		}
+		else if( StringMatch( data, "Attach;" ) ) //vAttach
+		{
+			// There is only one program, so any process id will do.
+			RVHandleAttach( dev );
+			RVSendGDBHaltReason( dev );
 		}
 		else if( StringMatch( data, "Kill" ) )   //vKill
 		{
