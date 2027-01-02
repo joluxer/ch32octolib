@@ -189,10 +189,32 @@ void RVCommandResetPart( void * dev , int mode)
 	RVCommandPrologue( dev );
 }
 
+// The number of CPU registers is only known for an identified chip. Without the setup of the interface, which
+// resets the chip, it is not identified yet. The CPU must be halted.
+static void InternalIdentifyChip( void * dev )
+{
+	struct InternalState * iss = (struct InternalState*)(((struct ProgrammerStructBase*)dev)->internal);
+	uint32_t regs[8];
+	int i;
+
+	if( iss->target_chip != NULL || !MCF.DetermineChipType || !MCF.ReadCPURegister || !MCF.WriteCPURegister ) return;
+
+	// Identifying the chip uses some of x8..x15, the program still needs them.
+	for( i = 0; i < 8; i++ )
+		if( MCF.ReadCPURegister( dev, 0x1008 + i, &regs[i] ) ) break;
+
+	if( MCF.DetermineChipType( dev ) )
+		fprintf( stderr, "Error: Could not identify the chip, debugging will not work\n" );
+
+	while( --i >= 0 )
+		MCF.WriteCPURegister( dev, 0x1008 + i, regs[i] );
+}
+
 void RVNetConnect( void * dev )
 {
 	// ??? Should we actually halt?
 	MCF.HaltMode( dev, 5 );
+	InternalIdentifyChip( dev );
 	MCF.SetEnableBreakpoints( dev, 1, 0 );
 	RVCommandPrologue( dev );
 	shadow_running_state = 0;
