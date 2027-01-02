@@ -365,7 +365,7 @@ void HandleGDBPacket( void * dev, char * data, int len )
 	case 'D':
 		// Handle disconnect.
 		RVHandleDisconnect( dev );
-		//SendReplyFull( "OK" );
+		SendReplyFull( "OK" );
 		break;
 	case 'k':
 		RVHandleKillRequest( dev ); // no reply.
@@ -796,6 +796,16 @@ static int GDBListen( void * dev )
 	return 0;
 }
 
+// Returns 0, or -1 if the server can't listen for the next connection.
+static int MicroGDBCloseConnection( void * dev )
+{
+	MicroGDBStubHandleDisconnect( dev );
+	closesocket( serverSocket );
+	serverSocket = 0;
+	listenMode = 1;
+	return GDBListen( dev );
+}
+
 int MicroGDBPollServer( void * dev )
 {
 	if( !serverSocket ) return -4;
@@ -818,20 +828,17 @@ int MicroGDBPollServer( void * dev )
 	//If there's faults, bail.
 	if( allpolls[0].revents & (POLLERR|POLLHUP) )
 	{
-		closesocket( serverSocket );
 		if( listenMode == 1 )
 		{
+			closesocket( serverSocket );
 			// Some sort of weird fatal close?  Is this even possible?
 			fprintf( stderr, "Error: serverSocke was forcibly closed\n" );
 			exit( -4 );
 		}
 		else if( listenMode == 2 )
 		{
-			MicroGDBStubHandleDisconnect( dev );
-			if( serverSocket ) 	close( serverSocket );
-			serverSocket = 0;
-			listenMode = 1;
-			GDBListen( dev );
+			// The events belong to the closed socket, do not evaluate them any further.
+			return MicroGDBCloseConnection( dev );
 		}
 	}
 	if( allpolls[0].revents & POLLIN )
@@ -855,13 +862,9 @@ int MicroGDBPollServer( void * dev )
 			// Got data from a peer.
 			uint8_t buffer[16384];
 			ssize_t rx = recv( serverSocket, (char*)buffer, sizeof( buffer ), MSG_NOSIGNAL );
-			if( rx == 0 )
+			if( rx <= 0 )
 			{
-				MicroGDBStubHandleDisconnect( dev );
-				close( serverSocket );
-				serverSocket = 0;
-				listenMode = 1;
-				GDBListen( dev );
+				return MicroGDBCloseConnection( dev );
 			}
 			else
 				MicroGDBStubHandleClientData( dev, buffer, (int)rx );

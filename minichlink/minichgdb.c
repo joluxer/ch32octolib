@@ -29,6 +29,9 @@ int last_halt_reason = 5;
 uint32_t backup_regs[33]; //0..15 + PC, or 0..32 + PC
 int gdbasserting_break = 0;
 
+// gdb controls the chip: from connecting until it detaches or the connection ends.
+static int session_active = 0;
+
 #define MAX_SOFTWARE_BREAKPOINTS 128
 int num_software_breakpoints = 0;
 uint8_t  software_breakpoint_type[MAX_SOFTWARE_BREAKPOINTS]; // 0 = not in use, 1 = 32-bit, 2 = 16-bit, 3 = erased, set again by RVFlashDone.
@@ -193,6 +196,7 @@ void RVNetConnect( void * dev )
 	MCF.SetEnableBreakpoints( dev, 1, 0 );
 	RVCommandPrologue( dev );
 	shadow_running_state = 0;
+	session_active = 1;
 }
 
 int RVSendGDBHaltReason( void * dev )
@@ -212,6 +216,9 @@ int RVSendGDBHaltReason( void * dev )
 
 void RVNetPoll(void * dev )
 {
+	// After detaching, gdb can stay connected, but does not expect to hear about the chip.
+	if( !session_active ) return;
+
 	if( !MCF.ReadReg32 )
 	{
 		fprintf( stderr, "Error: Can't poll GDB because no ReadReg32 supported on this programmer\n" );
@@ -617,7 +624,16 @@ int RVFlashDone( void * dev )
 
 void RVHandleDisconnect( void * dev )
 {
+	// Detaching and closing the connection both end up here.
+	if( !session_active ) return;
+	session_active = 0;
+
 	MCF.HaltMode( dev, 5 );
+	// Removing breakpoints uses the registers of the CPU. If it was running until now, they are not saved yet.
+	if( shadow_running_state )
+	{
+		RVCommandPrologue( dev );
+	}
 	MCF.SetEnableBreakpoints( dev, 0, 0 );
 
 	int i;
@@ -629,10 +645,7 @@ void RVHandleDisconnect( void * dev )
 		}
 	}
 
-	if( shadow_running_state == 0 )
-	{
-		RVCommandEpilogue( dev );
-	}
+	RVCommandEpilogue( dev );
 	MCF.HaltMode( dev, 2 );
 	shadow_running_state = 1;
 }
