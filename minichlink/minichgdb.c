@@ -622,7 +622,9 @@ int RVFlashDone( void * dev )
 	return ret;
 }
 
-void RVHandleDisconnect( void * dev )
+// Remove everything the session left in the chip, then let it run.
+// mode: HALT_MODE_RESUME to continue the program, HALT_MODE_REBOOT to start it again.
+static void InternalEndSession( void * dev, int mode )
 {
 	// Detaching and closing the connection both end up here.
 	if( !session_active ) return;
@@ -646,8 +648,13 @@ void RVHandleDisconnect( void * dev )
 	}
 
 	RVCommandEpilogue( dev );
-	MCF.HaltMode( dev, 2 );
+	MCF.HaltMode( dev, mode );
 	shadow_running_state = 1;
+}
+
+void RVHandleDisconnect( void * dev )
+{
+	InternalEndSession( dev, HALT_MODE_RESUME );
 }
 
 void RVHandleGDBBreakRequest( void * dev )
@@ -680,7 +687,7 @@ int SetupGDBServer( void * dev )
 
 void RVHandleKillRequest( void * dev )
 {
-	// Do nothing.
+	InternalEndSession( dev, HALT_MODE_REBOOT );
 }
 
 

@@ -529,9 +529,8 @@ void HandleGDBPacket( void * dev, char * data, int len )
 		}
 		else if( StringMatch( data, "Kill" ) )   //vKill
 		{
+			RVHandleKillRequest( dev );
 			SendReplyFull( "OK" );
-			fprintf( stderr, "Received Kill command. Exiting\n" );
-			exit( 0 );
 		}
 		else if( StringMatch( data, "FlashErase" ) ) //vFlashErase
 		{
