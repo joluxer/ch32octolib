@@ -47,6 +47,14 @@ This applies to all CH32 chips and to CH64x. CH5xx chips are not affected, the a
 * The gdbserver in minichlink announces the flash at 0x08000000 and at 0x0, `load` works with both link addresses. You do not need to declare the memory with `mem` commands in gdb or in your IDE. If your settings still contain such commands, remove them: they replace the memory map of the gdbserver with regions that gdb does not treat as flash, and `load` only works with the map of the gdbserver.
 * With the OpenOCD from WCH, breakpoints at 0x08000000 are reported not to work on the CH32V003. They work with minichlink.
 
+### minichlink: the gdbserver keeps running after `kill`
+
+`kill` in gdb, or the terminate button of an IDE, resets the chip and lets the program start again. The gdbserver waits for the next session, it no longer ends.
+
+* If your scripts or IDE settings start minichlink for every debug session and rely on `kill` to end it, use `minichlink -g` (or `--gdb-once`) instead of `-G`. It ends when gdb closes the connection.
+* CTRL-C and `monitor shutdown` end the gdbserver, too. They remove the breakpoints from the flash before, and let the program run.
+* `minichlink -A` and `-e` now connect the WCH-LinkE to the chip. Without a chip, they end with an error.
+
 ### Interrupts are enabled when main is entered, not earlier
 
 C++ constructors run with interrupts disabled, on all chips and with every setting of `FUNCONF_ENABLE_HPE`.
@@ -163,6 +171,8 @@ With `target remote` instead of `target extended-remote`, `detach` and `kill` al
 | `monitor shutdown` | continues | ends | loses the connection |
 
 CTRL-C in the terminal of minichlink ends the gdbserver like `monitor shutdown`. The breakpoints are removed from the flash in all cases.
+
+`detach` only releases the program, the connection of `target extended-remote` to the gdbserver remains. `monitor` commands still work and act directly on the chip: `monitor halt` halts the program, like `minichlink -A`. It stays halted when gdb ends, until `monitor resume` or the next session.
 
 `minichlink -G` (or `--gdb-keep`) stays ready for further sessions. `minichlink -g` (or `--gdb-once`) ends when gdb closes the connection, this is useful in scripts. Its exit code is 0 after a session, and not 0 if the gdbserver could not start.
 
